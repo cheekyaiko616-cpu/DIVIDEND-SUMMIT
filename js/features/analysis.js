@@ -135,6 +135,8 @@ function renderAnalysis() {
   let h =
     '<div class="hero"><div class="t">年間配当金額</div><div class="n num">' +
     yen(sm.annual) +
+    '</div><div class="t">月平均 ' +
+    yen(sm.month) +
     '</div><div class="pills"><span class="pill on">年利 ' +
     sm.yieldPct.toFixed(2) +
     '%</span><button class="pill" id="aBase">基準：' +
@@ -146,28 +148,12 @@ function renderAnalysis() {
       ? '<button class="pill" id="aBen">優待：' + (s.goal.benefit ? "含む" : "除く") + "</button>"
       : "") +
     "</div></div>" +
-    '<div class="two"><div><div class="sub">配当の月平均</div><b class="num">' +
-    yen(sm.month) +
-    "</b></div></div>" +
-    '<div class="chips" id="aFilter">' +
-    [
+    segHtml("aFilter", AN.filter, [
       ["all", "全て"],
       ["jp", "日本"],
       ["us", "米国"],
       ["fund", "投信"],
-    ]
-      .map(
-        (o) =>
-          '<button class="chip' +
-          (o[0] === AN.filter ? " on" : "") +
-          '" data-v="' +
-          o[0] +
-          '">' +
-          o[1] +
-          "</button>",
-      )
-      .join("") +
-    "</div>" +
+    ]) +
     segHtml(
       "aChart",
       AN.chart,

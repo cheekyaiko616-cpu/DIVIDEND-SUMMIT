@@ -50,7 +50,7 @@
   blank();
   ok("起動：5つのタブ", qa("#tabs button").length === 5);
   ok("起動：山の画面に登録の案内だけが出る", !!$("mGo") && !q("#v-mountain .sg"));
-  ok("起動：ヘッダーにアプリ名", /配当サミット/.test(text("header")));
+  ok("起動：ヘッダーにアプリ名", /Divsummit/.test(text("header")));
   ok("起動：lang=ja", document.documentElement.lang === "ja");
   go("analysis"); ok("空の分析：案内が出てエラーにならない", /登録/.test(text("#v-analysis")));
   go("log"); $("lAdd").click(); ok("空の記録：先に銘柄の登録を促し、画面は開かない", !sheetOpen() && /先に銘柄/.test(text("#toast")));

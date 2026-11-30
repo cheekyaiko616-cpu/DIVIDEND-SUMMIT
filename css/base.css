@@ -33,8 +33,7 @@ button { cursor: pointer; }
 .num, .r, .big { font-variant-numeric: tabular-nums; }
 .col { max-width: 520px; margin: 0 auto; width: 100%; }
 header { flex-shrink: 0; background: var(--band); color: #fff; padding: calc(env(safe-area-inset-top, 0px) + 8px) max(16px, env(safe-area-inset-left, 0px)) 8px max(16px, env(safe-area-inset-right, 0px)); }
-header .app { font-size: var(--fs-l); font-weight: var(--fw-bold); }
-header .en { margin-left: 10px; font-size: var(--fs-xs); letter-spacing: .14em; opacity: .7; }
+header .app { font-size: var(--fs-xl); font-weight: var(--fw-bold); letter-spacing: .02em; line-height: 1.3; }
 main { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 12px max(12px, env(safe-area-inset-left, 0px)) 20px max(12px, env(safe-area-inset-right, 0px)); }
 .tabs { flex-shrink: 0; display: flex; background: var(--surface); border-top: 1px solid var(--border); padding-bottom: env(safe-area-inset-bottom, 0px); }
 .tabs button { flex: 1; min-height: 56px; border: 0; background: none; font-size: var(--fs-m); color: var(--muted); }

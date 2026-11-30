@@ -87,7 +87,7 @@ function renderHoldings() {
     (pendingDividend(state).length
       ? '<button class="card go" id="hDiv"><div class="row nb"><span>配当が未入力</span><span class="r warn">' +
         pendingDividend(state).length +
-        "件 ›</span></div></button>"
+        "件</span></div></button>"
       : "") +
     (state.holdings.length
       ? (act.length > 1 ? segHtml("hSort", HS.sort, SORTS) : "") +

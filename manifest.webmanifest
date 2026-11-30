@@ -1,6 +1,6 @@
 {
-  "name": "配当サミット",
-  "short_name": "配当サミット",
+  "name": "Divsummit",
+  "short_name": "Divsummit",
   "description": "月の配当目標に対する現在地を、10分割のバーで見る",
   "lang": "ja",
   "start_url": "./",

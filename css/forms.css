@@ -23,4 +23,8 @@
 .checks input { position: absolute; opacity: 0; pointer-events: none; }
 .checks label:has(input:checked) { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: var(--fw-bold); }
 details.more { margin: 4px 0 14px; }
-details.more summary { min-height: var(--tap); display: flex; align-items: center; color: var(--accent); font-weight: var(--fw-medium); }
+details.more summary { min-height: var(--tap); display: flex; align-items: center; color: var(--accent); font-weight: var(--fw-medium); list-style: none; cursor: pointer; }
+details.more summary::-webkit-details-marker { display: none; }
+details.more summary::after { content: "›"; margin-left: auto; color: var(--muted); transition: transform .15s; }
+details.more[open] summary::after { transform: rotate(90deg); }
+#v-mountain details.more > summary { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-l); padding: 0 16px; margin-bottom: 10px; }
