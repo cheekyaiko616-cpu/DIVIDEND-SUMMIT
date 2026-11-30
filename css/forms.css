@@ -1,0 +1,26 @@
+/* ===== 入力欄・重ねて開く画面（全画面）・下に固定するボタン ===== */
+.sheet { position: fixed; inset: 0; z-index: 30; background: var(--bg); display: flex; flex-direction: column; }
+.sheet-h { flex-shrink: 0; display: flex; align-items: center; gap: 8px; background: var(--band); color: #fff; padding: calc(env(safe-area-inset-top, 0px) + 4px) 8px 4px; min-height: 52px; }
+.sheet-h .t { flex: 1; text-align: center; font-weight: var(--fw-bold); font-size: var(--fs-l); }
+.sheet-h button { width: var(--tap); height: var(--tap); border: 0; background: none; color: #fff; font-size: var(--fs-xl); }
+.sheet-h .sp { width: var(--tap); }
+.sheet-b { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 14px max(16px, env(safe-area-inset-left, 0px)) 24px; }
+.sheet-b > .in { max-width: 520px; margin: 0 auto; }
+.sheet-f { flex-shrink: 0; display: flex; gap: 8px; padding: 10px max(16px, env(safe-area-inset-left, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)); background: var(--surface); border-top: 1px solid var(--border); }
+.sheet-f .btn { margin: 0; flex: 1; }
+.fld { margin-bottom: 14px; }
+.fld > label, .fld > .lab { display: block; font-size: var(--fs-s); color: var(--muted); margin-bottom: 4px; }
+.inp { display: flex; align-items: center; gap: 8px; min-height: var(--tap); padding: 0 12px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-s); }
+.inp:focus-within { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.inp input, .inp select { flex: 1; min-width: 0; border: 0; background: none; outline: 0; padding: 10px 0; font-size: var(--fs-l); }   /* 16px：iPhoneは16px未満だと入力で画面が拡大される */
+.inp .unit { color: var(--muted); font-size: var(--fs-m); }
+.fld.bad .inp { border-color: var(--danger); }
+.err { color: var(--danger); font-size: var(--fs-s); margin-top: 4px; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.grid2 > *, .fld, .inp { min-width: 0; }
+.checks { display: flex; flex-wrap: wrap; gap: 6px; }
+.checks label { display: flex; align-items: center; justify-content: center; min-width: 52px; min-height: 40px; padding: 0 10px; border: 1px solid var(--border); border-radius: var(--r-s); background: var(--surface); color: var(--text); font-size: var(--fs-m); margin: 0; }
+.checks input { position: absolute; opacity: 0; pointer-events: none; }
+.checks label:has(input:checked) { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: var(--fw-bold); }
+details.more { margin: 4px 0 14px; }
+details.more summary { min-height: var(--tap); display: flex; align-items: center; color: var(--accent); font-weight: var(--fw-medium); }

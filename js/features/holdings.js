@@ -1,0 +1,256 @@
+"use strict";
+// ===== 銘柄の画面：一覧・登録・直す・消す =====
+// 役割: 保有銘柄の一覧と、登録・修正の全画面（くわしい項目は折りたたむ）
+// 依存: util.js, model.js, calc.js, history.js, storage.js, dom.js, fields.js, sheet.js, dividend-entry.js
+// 公開: renderHoldings, openHolding
+let editingH = null;
+const HS = { sort: "added" }; // 並び順（保存しない）
+const SORTS = [
+  ["added", "登録順"],
+  ["div", "配当額"],
+  ["yield", "利回り"],
+  ["sector", "セクター"],
+];
+function sortList(list) {
+  const g = state.goal,
+    yld = (h) => (holdingValue(h) > 0 ? netDividend(h, g) / holdingValue(h) : 0),
+    a = [...list];
+  if (HS.sort === "div") a.sort((x, y) => netDividend(y, g) - netDividend(x, g));
+  else if (HS.sort === "yield") a.sort((x, y) => yld(y) - yld(x));
+  else if (HS.sort === "sector")
+    a.sort(
+      (x, y) =>
+        (x.sector || "\uffff").localeCompare(y.sector || "\uffff", "ja") ||
+        x.name.localeCompare(y.name, "ja"),
+    );
+  return a;
+}
+function holdingRow(x, cmp) {
+  const ben =
+    x.threshold > 0
+      ? x.shares >= x.threshold
+        ? '<span class="badge">優待' + x.threshold + "株</span>"
+        : '<span class="badge w">優待まで' + (x.threshold - x.shares) + "株</span>"
+      : "";
+  const nd = x.nodiv ? '<span class="badge">配当除外</span>' : "";
+  const old =
+    (staleDays(x) > 365 ? '<span class="badge w">配当が古い</span>' : "") +
+    (valueStale(x) > 30 ? '<span class="badge w">評価額が古い</span>' : "");
+  const sold = x.shares <= 0,
+    name = esc(x.name) + (x.ticker ? " " + esc(x.ticker) : ""),
+    head = '<button class="go" data-h="' + esc(x.id) + '"><div class="row"><span>';
+  if (sold)
+    return (
+      head +
+      name +
+      '<br><span class="sub">' +
+      ACCOUNTS[x.account] +
+      " ・ 売却済み</span></span></div></button>"
+    );
+  const v = holdingValue(x),
+    c = cmp && cmp.items[x.id],
+    pl = x.value > 0 ? x.value - x.cost : null;
+  return (
+    head +
+    name +
+    ben +
+    nd +
+    old +
+    '<br><span class="sub">' +
+    ACCOUNTS[x.account] +
+    " ・ " +
+    x.shares.toLocaleString() +
+    (x.type === "index" ? "口" : "株") +
+    (x.type === "stock" && !x.dps && !x.nodiv ? " ・ 配当未入力" : "") +
+    '</span><br><span class="sub">' +
+    (x.nodiv ? "配当の計算に入れない" : "配当 " + yen(netDividend(x, state.goal)) + "/年") +
+    '</span></span><span class="r">' +
+    yen(v) +
+    '<br><span class="sub ' +
+    (c ? dcls(c.dv) : "") +
+    '">' +
+    (c ? "前回比 " + sgn(c.dv) : "&nbsp;") +
+    '</span><br><span class="sub ' +
+    (pl === null ? "" : dcls(pl)) +
+    '">' +
+    (pl === null ? "評価額は取得額で計算" : "損益 " + sgn(pl)) +
+    "</span></span></div></button>"
+  );
+}
+function renderHoldings() {
+  const el = $("v-holdings");
+  const cmp = compare(state),
+    act = state.holdings.filter((h) => h.shares > 0),
+    sold = state.holdings.filter((h) => h.shares <= 0);
+  el.innerHTML =
+    '<button class="btn top-btn" id="hAdd">＋ 銘柄を登録</button>' +
+    (pendingDividend(state).length
+      ? '<button class="card go" id="hDiv"><div class="row nb"><span>配当が未入力</span><span class="r warn">' +
+        pendingDividend(state).length +
+        "件 ›</span></div></button>"
+      : "") +
+    (state.holdings.length
+      ? (act.length > 1 ? segHtml("hSort", HS.sort, SORTS) : "") +
+        (act.length
+          ? '<div class="card">' +
+            sortList(act)
+              .map((x) => holdingRow(x, cmp))
+              .join("") +
+            "</div>"
+          : "") +
+        (sold.length
+          ? '<p class="sub sec">売却済み</p><div class="card">' +
+            sold.map((x) => holdingRow(x, cmp)).join("") +
+            "</div>"
+          : "")
+      : '<p class="empty">銘柄がありません</p>');
+  $("hAdd").onclick = () => openHolding(null);
+  if ($("hDiv")) $("hDiv").onclick = openDividendEntry;
+  bindSeg("hSort", (v) => {
+    HS.sort = v;
+    renderHoldings();
+  });
+  el.querySelectorAll("[data-h]").forEach((b) => {
+    b.onclick = () => openHolding(state.holdings.find((x) => x.id === b.dataset.h));
+  });
+}
+function openHolding(x) {
+  editingH = x || null;
+  const v = x || {
+    name: "",
+    ticker: "",
+    type: "stock",
+    account: "nisa_growth",
+    market: "jp",
+    sector: "",
+    shares: "",
+    cost: "",
+    value: "",
+    dps: "",
+    benefit: "",
+    threshold: "",
+    nodiv: false,
+    months: [],
+  };
+  const body =
+    fText("hName", "銘柄名", v.name, 40) +
+    fText("hTicker", "銘柄コード（任意）", v.ticker, 12) +
+    '<div class="grid2">' +
+    fSelect("hType", "種類", v.type, { stock: "個別株", index: "インデックス" }) +
+    fSelect("hMkt", "市場", v.market, MARKETS) +
+    "</div>" +
+    fSelect("hAcc", "口座", v.account, ACCOUNTS) +
+    fNum("hShares", "保有株数（売却したら0）", v.shares, "株") +
+    '<div class="adj" id="hAdj"></div>' +
+    fNum("hCost", "取得額の合計", v.cost, "円") +
+    '<div id="hDpsW">' +
+    fNum("hDps", "1株あたりの年間配当（予想）", v.dps, "円", true) +
+    "</div>" +
+    fChecks("hMonths", "配当を受け取る月", v.months) +
+    '<details class="more"' +
+    (v.sector || v.value || v.benefit || v.threshold || v.nodiv ? " open" : "") +
+    "><summary>くわしく</summary>" +
+    fText("hSec", "セクター", v.sector, 20) +
+    fNum("hVal", "評価額の合計（空なら取得額で計算）", v.value, "円") +
+    '<div class="grid2">' +
+    fNum("hBen", "年間の優待価値", v.benefit, "円") +
+    fNum("hThr", "優待に必要な株数", v.threshold, "株") +
+    "</div>" +
+    fSelect("hNoDiv", "配当の計算", v.nodiv ? "1" : "0", { 0: "入れる", 1: "入れない（成長株など）" }) +
+    "</details>";
+  const acts = [{ label: "保存", run: saveHolding }];
+  if (x)
+    acts.push({
+      label: "削除",
+      kind: "danger",
+      run: (b) => {
+        if (!armed(b, "もう一度押すと削除します")) return;
+        state.holdings = state.holdings.filter((y) => y !== editingH);
+        state.logs = state.logs.filter((l) => l.hid !== editingH.id);
+        closeSheet();
+        save();
+        toast("削除しました");
+      },
+    });
+  openSheet(x ? "銘柄を直す" : "銘柄を登録", body, acts, () => {
+    const sync = () => {
+      // 種類に合わせて、名前と単位を変える。インデックスは配当の欄を出さない
+      const idx = $("hType").value === "index";
+      $("hDpsW").hidden = idx;
+      document.querySelector('[data-f="hShares"] label').textContent = idx
+        ? "保有口数（売却したら0）"
+        : "保有株数（売却したら0）";
+      document.querySelector('[data-f="hShares"] .unit').textContent = idx ? "口" : "株";
+      const st = idx ? [1000, 10000] : [1, 100]; // 数の増減ボタン
+      $("hAdj").innerHTML = [-st[1], -st[0], st[0], st[1]]
+        .map(
+          (d) =>
+            '<button type="button" class="btn ghost sm" data-d="' +
+            d +
+            '">' +
+            (d > 0 ? "+" : "−") +
+            Math.abs(d).toLocaleString() +
+            "</button>",
+        )
+        .join("");
+      $("hAdj")
+        .querySelectorAll("[data-d]")
+        .forEach((b) => {
+          b.onclick = () => {
+            const e = $("hShares");
+            e.value = Math.max(0, num("hShares") + Number(b.dataset.d)).toLocaleString("ja-JP");
+            e.dispatchEvent(new Event("input", { bubbles: true }));
+          };
+        });
+    };
+    $("hType").onchange = () => {
+      const idx = $("hType").value === "index";
+      if (idx) $("hMkt").value = "fund";
+      else if ($("hMkt").value === "fund") $("hMkt").value = "jp";
+      sync();
+    }; // インデックスは投信、個別株は日本を初期に
+    sync();
+  });
+}
+function saveHolding() {
+  clearErrs($("shB"));
+  const type = $("hType").value,
+    errs = [];
+  if (!val("hName")) errs.push(["hName", "銘柄名を入れてください"]);
+  if (num("hShares") < (editingH ? 0 : 1)) errs.push(["hShares", "1以上を入れてください"]); // 直すときは0（売却済み）も可
+  if (errs.length) {
+    errs.forEach((e) => showErr(e[0], e[1]));
+    document.querySelector('[data-f="' + errs[0][0] + '"]').scrollIntoView({ block: "center" });
+    return;
+  }
+  const dps = type === "index" ? 0 : num("hDps");
+  const next = cleanHolding({
+    id: editingH ? editingH.id : uid(),
+    name: val("hName"),
+    ticker: val("hTicker"),
+    type,
+    account: $("hAcc").value,
+    market: $("hMkt").value,
+    sector: val("hSec"),
+    shares: num("hShares"),
+    cost: num("hCost"),
+    value: num("hVal"),
+    valueAt:
+      num("hVal") <= 0
+        ? ""
+        : editingH && editingH.value === num("hVal") && editingH.valueAt
+          ? editingH.valueAt
+          : todayStr(),
+    dps,
+    dpsAt: editingH && editingH.dps === dps ? editingH.dpsAt : todayStr(),
+    benefit: num("hBen"),
+    threshold: num("hThr"),
+    nodiv: $("hNoDiv").value === "1",
+    months: checked("hMonths"),
+  });
+  if (editingH) Object.assign(editingH, next);
+  else state.holdings.push(next);
+  closeSheet();
+  save();
+  toast("保存しました");
+}

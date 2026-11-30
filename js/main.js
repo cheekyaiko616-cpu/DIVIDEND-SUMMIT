@@ -1,0 +1,33 @@
+"use strict";
+// ===== 起動とタブの切り替え。見えている画面だけを描く =====
+// 役割: タブの切り替え・保存後の再描画・起動
+// 依存: すべて
+// 公開: なし
+const ORDER = ["mountain", "holdings", "analysis", "log", "settings"];
+const RENDER = {
+  mountain: renderMountain,
+  holdings: renderHoldings,
+  analysis: renderAnalysis,
+  log: renderLog,
+  settings: renderSettings,
+};
+let tab = "mountain";
+const renderAll = () => RENDER[tab]();
+function showTab(t) {
+  tab = t;
+  document.querySelectorAll(".view").forEach((v) => {
+    v.hidden = v.id !== "v-" + t;
+  });
+  document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === t));
+  renderAll();
+  $("main").scrollTop = 0;
+}
+document.querySelectorAll("#tabs button").forEach((b) => {
+  b.onclick = () => showTab(b.dataset.tab);
+});
+document.addEventListener("gesturestart", (e) => e.preventDefault(), { passive: false }); // iPhoneのピンチ拡大を止める
+hooks.onSaved = renderAll;
+hooks.onError = () => toast("保存できませんでした");
+load();
+showTab("mountain");
+initTabSwipe($("main"), ORDER, () => tab, showTab);

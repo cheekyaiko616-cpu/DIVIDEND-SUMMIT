@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#174f42">
+<title>配当サミット</title>
+<meta name="application-name" content="配当サミット">
+<meta name="apple-mobile-web-app-title" content="配当サミット">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<style>html{background:#eef3f0}@media (prefers-color-scheme:dark){html{background:#0c1614}}</style>
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/components.css">
+<link rel="stylesheet" href="css/forms.css">
+</head>
+<body>
+<header><span class="app">配当サミット</span><span class="en">DIVIDEND SUMMIT</span></header>
+<main id="main"><div class="col">
+  <section id="v-mountain" class="view"></section>
+  <section id="v-holdings" class="view" hidden></section>
+  <section id="v-analysis" class="view" hidden></section>
+  <section id="v-log" class="view" hidden></section>
+  <section id="v-settings" class="view" hidden></section>
+</div></main>
+<nav class="tabs" id="tabs">
+  <button data-tab="mountain" class="on">ホーム</button>
+  <button data-tab="holdings">銘柄</button>
+  <button data-tab="analysis">分析</button>
+  <button data-tab="log">記録</button>
+  <button data-tab="settings">設定</button>
+</nav>
+<div id="sheet" class="sheet" hidden></div>
+<div id="toast" class="toast" hidden></div>
+<script src="js/core/util.js"></script>
+<script src="js/core/model.js"></script>
+<script src="js/core/calc.js"></script>
+<script src="js/core/plan.js"></script>
+<script src="js/core/stats.js"></script>
+<script src="js/core/history.js"></script>
+<script src="js/core/csvimport.js"></script>
+<script src="js/core/storage.js"></script>
+<script src="js/ui/dom.js"></script>
+<script src="js/ui/fields.js"></script>
+<script src="js/ui/sheet.js"></script>
+<script src="js/ui/tab-swipe.js"></script>
+<script src="js/features/dividend-entry.js"></script>
+<script src="js/features/holdings.js"></script>
+<script src="js/features/home-cards.js"></script>
+<script src="js/features/view-bar.js"></script>
+<script src="js/features/mountain.js"></script>
+<script src="js/features/trend.js"></script>
+<script src="js/features/analysis.js"></script>
+<script src="js/features/log.js"></script>
+<script src="js/features/importer.js"></script>
+<script src="js/features/settings.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

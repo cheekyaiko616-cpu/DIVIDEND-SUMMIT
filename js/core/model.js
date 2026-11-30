@@ -1,0 +1,112 @@
+"use strict";
+// ===== データの形・上限・初期値・読み込み時の点検 =====
+// 役割: 保存データの定義はここだけに置く（形を変えるときは STATE_VERSION を上げて migrate で古い形を直す）
+// 依存: util.js
+// 公開: MAX_HIST, MAX_HOLDINGS, ACCOUNTS, MARKETS, MILESTONES, NISA_LIFETIME, NISA_GROWTH_LIMIT, DEFAULT_STATE, cleanHolding, sanitize
+const STATE_VERSION = 1;
+const MAX_HOLDINGS = 200,
+  MAX_LOGS = 5000,
+  MAX_HIST = 240; // 評価額の記録の上限（古いものから消える）
+const NISA_LIFETIME = 18000000,
+  NISA_GROWTH_LIMIT = 12000000;
+const ACCOUNTS = {
+  nisa_growth: "新NISA 成長投資枠",
+  nisa_tsumitate: "新NISA つみたて枠",
+  specific: "特定口座",
+};
+const MARKETS = { jp: "日本", us: "米国", fund: "投信" };
+// 目標を10等分した到達点（1〜10合目＝10%刻み）。金額は目標から自動で決まる
+const MILESTONES = Array.from({ length: 10 }, (_, i) => ({ n: i + 1, p: (i + 1) * 10 }));
+const DEFAULT_STATE = () => ({
+  v: STATE_VERSION,
+  goal: {
+    monthly: 10000,
+    principal: 2660000,
+    core: 40000,
+    sat: 30000,
+    bonus: 200000,
+    start: "",
+    deadline: "",
+    nisaTaxFree: true,
+    benefit: false,
+  },
+  holdings: [],
+  logs: [],
+  history: [],
+  backupAt: "",
+});
+const isYm = (v) => typeof v === "string" && /^\d{4}-\d{2}$/.test(v);
+const nonNeg = (v) => Math.max(0, toNum(v));
+function cleanHolding(h) {
+  const o = h && typeof h === "object" ? h : {};
+  const type = o.type === "index" ? "index" : "stock";
+  return {
+    id: String(o.id || uid()),
+    name: String(o.name || "").slice(0, 40),
+    ticker: String(o.ticker || "").slice(0, 12),
+    type,
+    account: ACCOUNTS[o.account] ? o.account : "nisa_growth",
+    market: MARKETS[o.market] ? o.market : type === "index" ? "fund" : "jp",
+    sector: String(o.sector || "").slice(0, 20),
+    shares: nonNeg(o.shares),
+    cost: nonNeg(o.cost),
+    value: nonNeg(o.value),
+    dps: type === "index" ? 0 : nonNeg(o.dps),
+    dpsAt: /^\d{4}-\d{2}-\d{2}$/.test(o.dpsAt) ? o.dpsAt : "",
+    valueAt: /^\d{4}-\d{2}-\d{2}$/.test(o.valueAt) ? o.valueAt : "",
+    benefit: nonNeg(o.benefit),
+    threshold: nonNeg(o.threshold),
+    nodiv: o.nodiv === true,
+    months: Array.isArray(o.months)
+      ? [...new Set(o.months.map(Number).filter((m) => m >= 1 && m <= 12))].sort((a, b) => a - b)
+      : [],
+  };
+}
+// 古い形のデータを今の形に直す（今は形が1種類だけ。形を変えたら、ここに版ごとの直しを足す）
+function migrate(d) {
+  return d;
+}
+function sanitize(raw) {
+  const s = DEFAULT_STATE(),
+    d = migrate(raw);
+  if (!d || typeof d !== "object") return s;
+  const g = d.goal || {};
+  s.goal = {
+    monthly: nonNeg(g.monthly) || s.goal.monthly,
+    principal: nonNeg(g.principal),
+    core: nonNeg(g.core),
+    sat: nonNeg(g.sat),
+    bonus: nonNeg(g.bonus),
+    start: isYm(g.start) ? g.start : "",
+    deadline: isYm(g.deadline) ? g.deadline : "",
+    nisaTaxFree: g.nisaTaxFree !== false,
+    benefit: g.benefit === true,
+  };
+  s.holdings = (Array.isArray(d.holdings) ? d.holdings : []).slice(0, MAX_HOLDINGS).map(cleanHolding);
+  s.logs = (Array.isArray(d.logs) ? d.logs : [])
+    .slice(0, MAX_LOGS)
+    .filter((l) => l && isYm(l.month))
+    .map((l) => ({
+      id: String(l.id || uid()),
+      month: l.month,
+      hid: String(l.hid),
+      amount: nonNeg(l.amount),
+      shares: nonNeg(l.shares),
+    }));
+  s.history = (Array.isArray(d.history) ? d.history : [])
+    .filter((x) => x && /^\d{4}-\d{2}-\d{2}$/.test(x.d) && x.i && typeof x.i === "object")
+    .slice(-MAX_HIST)
+    .map((x) => {
+      const i = {};
+      Object.keys(x.i)
+        .slice(0, MAX_HOLDINGS)
+        .forEach((k) => {
+          const a = x.i[k];
+          if (/^[\w-]{1,40}$/.test(k) && k !== "__proto__" && Array.isArray(a))
+            i[k] = [Math.round(nonNeg(a[0])), Math.round(nonNeg(a[1]))];
+        });
+      return { d: x.d, i };
+    });
+  s.backupAt = /^\d{4}-\d{2}-\d{2}$/.test(d.backupAt) ? d.backupAt : "";
+  return s;
+}

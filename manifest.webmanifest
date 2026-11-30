@@ -1,0 +1,15 @@
+{
+  "name": "配当サミット",
+  "short_name": "配当サミット",
+  "description": "月の配当目標に対する現在地を、10分割のバーで見る",
+  "lang": "ja",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#eef3f0",
+  "theme_color": "#174f42",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
