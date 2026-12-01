@@ -19,7 +19,7 @@ function sortList(list) {
     a = [...list];
   if (HS.sort === "div") a.sort((x, y) => netDividend(y, g) - netDividend(x, g));
   else if (HS.sort === "yield") a.sort((x, y) => yld(y) - yld(x));
-  else if (HS.sort === "prio") a.sort((x, y) => x.prio - y.prio || x.name.localeCompare(y.name, "ja"));
+  else if (HS.sort === "prio") a.sort((x, y) => rank(x) - rank(y) || x.name.localeCompare(y.name, "ja"));
   else if (HS.sort === "sector")
     a.sort(
       (x, y) =>
@@ -28,6 +28,8 @@ function sortList(list) {
     );
   return a;
 }
+// 優先度の順位。配当を入れない投信は、設定にかかわらず最低（3）として扱う
+const rank = (x) => (x.type === "index" && x.nodiv ? 3 : x.prio);
 function holdingRow(x) {
   const ben =
     x.threshold > 0
@@ -35,7 +37,10 @@ function holdingRow(x) {
         ? '<span class="badge">優待' + x.threshold + "株</span>"
         : '<span class="badge w">優待まで' + (x.threshold - x.shares) + "株</span>"
       : "";
-  const pr = x.prio === 2 ? "" : '<span class="badge">優先 ' + (x.prio === 1 ? "高" : "低") + "</span>";
+  const pr =
+    rank(x) === 2 || (x.type === "index" && x.nodiv)
+      ? ""
+      : '<span class="badge">優先 ' + (rank(x) === 1 ? "高" : "低") + "</span>";
   const nd = x.nodiv ? '<span class="badge">配当除外</span>' : "";
   const old =
     (staleDays(x) > 365 ? '<span class="badge w">配当が古い</span>' : "") +
@@ -54,6 +59,17 @@ function holdingRow(x) {
   const v = holdingValue(x),
     pl = x.value > 0 ? x.value - x.cost : null,
     dv = netDividend(x, state.goal),
+    // 右の下の行：配当額順なら配当単価、セクター順ならセクター、ほかは損益
+    sub =
+      HS.sort === "div"
+        ? x.dps > 0 && !x.nodiv
+          ? "単価 " + yen(x.dps)
+          : "—"
+        : HS.sort === "sector"
+          ? esc(x.sector || "—")
+          : pl === null
+            ? "&nbsp;"
+            : "損益 " + sgn(pl),
     main =
       HS.sort === "div"
         ? yen(dv) + "/年"
@@ -76,9 +92,9 @@ function holdingRow(x) {
     '</span></span><span class="r">' +
     main +
     '<br><span class="sub ' +
-    (pl === null ? "" : dcls(pl)) +
+    (HS.sort === "div" || HS.sort === "sector" || pl === null ? "" : dcls(pl)) +
     '">' +
-    (pl === null ? "&nbsp;" : "損益 " + sgn(pl)) +
+    sub +
     "</span></span></div></button>"
   );
 }

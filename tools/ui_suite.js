@@ -149,6 +149,16 @@
     ok("目標株数：短期・長期を保存できる", gh.goalS === s0 + 10 && gh.goalL === s0 + 50);
     ok("目標株数：一覧には出さない（メモとして残すだけ）", !/目標|まであと/.test(q('[data-h="' + gh.id + '"]').textContent));
     gh.shares = s0; gh.goalS = 0; gh.goalL = 0; save(); go("mountain"); }
+  { const fx = ["mountain", "analysis", "holdings", "log", "settings"].every((t) => { go(t); const h = q("header").getBoundingClientRect(), n = q("#tabs").getBoundingClientRect(); return h.top === 0 && Math.abs(n.bottom - innerHeight) < 1; });
+    ok("上の帯と下のナビはどの画面でも動かない（位置固定・なぞり無効）", fx && getComputedStyle(document.body).position === "fixed" && getComputedStyle(q("header")).touchAction === "none" && getComputedStyle(q("#tabs")).touchAction === "none"); go("mountain"); }
+  { go("holdings"); const stk = state.holdings.find((h) => h.shares > 0 && h.dps > 0 && !h.nodiv);
+    pick("hSort", "div"); ok("銘柄：配当額順は、右の下に配当単価", new RegExp("単価 " + stk.dps.toLocaleString()).test(q('[data-h="' + stk.id + '"]').textContent));
+    pick("hSort", "sector"); ok("銘柄：セクター順は、評価額の下にセクター", /円/.test(q('[data-h="' + stk.id + '"] .r').firstChild.textContent) && q('[data-h="' + stk.id + '"] .r .sub').textContent.trim() === (stk.sector || "—"));
+    const fd = { id: "tFund", name: "テスト投信", type: "index", account: "nisa_growth", market: "jp", shares: 10, cost: 1000, value: 1000, avg: 1000, price: 1000, nodiv: true, prio: 1, months: [], dps: 0, sector: "", benefit: 0, threshold: 0 };
+    state.holdings.push(sanitize({ holdings: [fd] }).holdings[0]); pick("hSort", "prio");
+    const names = qa("#v-holdings [data-h]").map((e) => e.textContent), fi = names.findIndex((t) => /テスト投信/.test(t));
+    ok("銘柄：配当除外の投信は優先度を表示せず、最低ランクで並ぶ", fi >= 0 && !/優先/.test(names[fi]) && names.slice(fi + 1).every((t) => /テスト投信|売却済み/.test(t) || /優先 低/.test(t)));
+    state.holdings = state.holdings.filter((h) => h.id !== "tFund"); pick("hSort", "added"); go("mountain"); }
   { go("mountain"); ok("ホーム評価額：個別株と投信の切替がある", !!$("vKind") && $("vKind").querySelectorAll("button").length === 3);
     const sum = (f) => state.holdings.filter((h) => h.shares > 0 && f(h)).reduce((a, h) => a + holdingValue(h), 0), yenT = (n) => n.toLocaleString("ja-JP") + "円";
     q('#vKind [data-v="stock"]').click(); ok("ホーム評価額：個別株だけの評価額になる", text("#v-mountain").includes(yenT(sum((h) => h.type === "stock"))) && q('#vKind [data-v="stock"]').classList.contains("on"));
