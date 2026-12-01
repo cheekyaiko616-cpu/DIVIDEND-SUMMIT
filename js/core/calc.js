@@ -77,8 +77,13 @@ function coreRatio(s) {
 function applyLog(s, log, sign) {
   const h = s.holdings.find((x) => x.id === log.hid);
   if (!h) return;
+  const cost = Math.max(0, h.cost + sign * log.amount);
   h.shares = Math.max(0, h.shares + sign * log.shares);
-  h.cost = Math.max(0, h.cost + sign * log.amount);
+  h.cost = cost;
+  if (h.avg !== undefined) {
+    if (h.shares > 0) h.avg = (cost / h.shares) * unitOf(h); // 買い増しは、平均の取得単価に直す
+    syncTotals(h);
+  }
 }
 // その月の買付で、年間の手取り配当がいくら増えたか
 function monthClimb(s, ym) {

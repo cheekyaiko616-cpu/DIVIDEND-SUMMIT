@@ -2,7 +2,7 @@
 // ===== データの形・上限・初期値・読み込み時の点検 =====
 // 役割: 保存データの定義はここだけに置く（形を変えるときは STATE_VERSION を上げて migrate で古い形を直す）
 // 依存: util.js
-// 公開: MAX_HIST, MAX_HOLDINGS, ACCOUNTS, MARKETS, MILESTONES, NISA_LIFETIME, NISA_GROWTH_LIMIT, DEFAULT_STATE, cleanHolding, sanitize
+// 公開: MAX_HIST, MAX_HOLDINGS, ACCOUNTS, MARKETS, MILESTONES, NISA_LIFETIME, NISA_GROWTH_LIMIT, DEFAULT_STATE, cleanHolding, unitOf, syncTotals, sanitize
 const STATE_VERSION = 1;
 const MAX_HOLDINGS = 200,
   MAX_LOGS = 5000,
@@ -37,10 +37,21 @@ const DEFAULT_STATE = () => ({
 });
 const isYm = (v) => typeof v === "string" && /^\d{4}-\d{2}$/.test(v);
 const nonNeg = (v) => Math.max(0, toNum(v));
+// 単価の基準：株は1株、投信（インデックス）は1万口あたり
+const unitOf = (h) => (h.type === "index" ? 10000 : 1);
+// 取得額・評価額は、単価×保有数から出す（保有数や単価が変わったら呼ぶ）。現在値が空なら評価額は0（未入力）
+function syncTotals(h) {
+  h.cost = Math.round((h.avg * h.shares) / unitOf(h));
+  h.value = h.price > 0 ? Math.round((h.price * h.shares) / unitOf(h)) : 0;
+  return h;
+}
 function cleanHolding(h) {
   const o = h && typeof h === "object" ? h : {};
   const type = o.type === "index" ? "index" : "stock";
-  return {
+  const shares = nonNeg(o.shares),
+    u = type === "index" ? 10000 : 1,
+    per = (total) => (shares > 0 ? (nonNeg(total) / shares) * u : 0); // 古い形（合計額）からの引き継ぎ
+  return syncTotals({
     id: String(o.id || uid()),
     name: String(o.name || "").slice(0, 40),
     ticker: String(o.ticker || "").slice(0, 12),
@@ -48,9 +59,11 @@ function cleanHolding(h) {
     account: ACCOUNTS[o.account] ? o.account : "nisa_growth",
     market: MARKETS[o.market] ? o.market : type === "index" ? "fund" : "jp",
     sector: String(o.sector || "").slice(0, 20),
-    shares: nonNeg(o.shares),
-    cost: nonNeg(o.cost),
-    value: nonNeg(o.value),
+    shares,
+    avg: o.avg === undefined ? per(o.cost) : nonNeg(o.avg),
+    price: o.price === undefined ? per(o.value) : nonNeg(o.price),
+    cost: 0,
+    value: 0,
     dps: type === "index" ? 0 : nonNeg(o.dps),
     dpsAt: /^\d{4}-\d{2}-\d{2}$/.test(o.dpsAt) ? o.dpsAt : "",
     valueAt: /^\d{4}-\d{2}-\d{2}$/.test(o.valueAt) ? o.valueAt : "",
@@ -60,7 +73,7 @@ function cleanHolding(h) {
     months: Array.isArray(o.months)
       ? [...new Set(o.months.map(Number).filter((m) => m >= 1 && m <= 12))].sort((a, b) => a - b)
       : [],
-  };
+  });
 }
 // 古い形のデータを今の形に直す（今は形が1種類だけ。形を変えたら、ここに版ごとの直しを足す）
 function migrate(d) {

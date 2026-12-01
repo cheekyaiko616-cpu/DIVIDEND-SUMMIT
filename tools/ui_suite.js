@@ -16,7 +16,7 @@
   const blank = () => { localStorage.clear(); state = DEFAULT_STATE(); savedText = ""; MV.focus = null; closeSheet(); go("mountain"); };
   const addHolding = (o) => {
     go("holdings"); $("hAdd").click(); if (o.type) pick("hType", o.type); if (o.acc) pick("hAcc", o.acc); if (o.mkt) pick("hMkt", o.mkt);
-    typeIn("hName", o.name); typeIn("hShares", o.shares); typeIn("hCost", o.cost); if (o.dps !== undefined && o.type !== "index") typeIn("hDps", o.dps);
+    typeIn("hName", o.name); typeIn("hShares", o.shares); typeIn("hAvg", o.avg !== undefined ? o.avg : (Number(o.cost) / Number(o.shares)) * (o.type === "index" ? 10000 : 1)); if (o.dps !== undefined && o.type !== "index") typeIn("hDps", o.dps);
     (o.months || []).forEach((m) => { qa("#hMonths input")[m - 1].checked = true; }); act(0);
   };
   const overflow = () => { const bad = []; ["mountain", "holdings", "analysis", "log", "settings"].forEach((t) => { go(t); const m = $("main"); if (m.scrollWidth > m.clientWidth + 1 || document.documentElement.scrollWidth > innerWidth + 1) bad.push(t + ":" + m.scrollWidth + ">" + m.clientWidth); }); return bad; };
@@ -63,7 +63,7 @@
   typeIn("hName", "架空A"); ok("入力チェック：入力するとエラーが消える", q('[data-f="hName"] .err').hidden);
   typeIn("hShares", "１，２００"); ok("入力：全角数字・カンマを読める", $("hShares").value === "1,200", $("hShares").value);
   $("hShares").dispatchEvent(new Event("focus")); ok("入力：押すと桁区切りが外れて直しやすい", $("hShares").value === "1200");
-  typeIn("hShares", "200"); typeIn("hCost", "600000"); ok("入力：金額は桁区切りで表示", $("hCost").value === "600,000");
+  typeIn("hShares", "200"); typeIn("hAvg", "3000"); ok("入力：単価は小数も入れられる", $("hAvg").value === "3000");
   typeIn("hDps", "100.5"); ok("入力：配当は小数を許す", $("hDps").value === "100.5");
   typeIn("hDps", "100");
   const nxt = $("hName"); let prevented = false; nxt.addEventListener("keydown", (e) => { prevented = e.defaultPrevented; }, { once: true });
@@ -125,6 +125,12 @@
     go("holdings"); ok("配当除外：一覧に「配当除外」が出る", /配当除外/.test(text("#v-holdings")) && /配当の計算に入れない/.test(text("#v-holdings")));
     go("analysis"); ok("配当除外：分析の件数から外れる", filterList(state, "all").length === state.holdings.filter((h) => h.shares > 0).length - 1);
     state.holdings.forEach((h) => { h.nodiv = false; }); save(); ok("配当除外：戻すと元の年間配当に戻る", Math.abs(annualTotal(state) - a0) < 1); go("holdings"); }
+  { go("holdings"); addHolding({ name: "単価テスト", shares: "10", avg: "100", dps: "5" }); const H = state.holdings[state.holdings.length - 1];
+    qa("[data-h]").find((b) => /単価テスト/.test(b.textContent)).click(); ok("単価：取得単価と現在値の欄がある（評価額の合計欄はない）", !!$("hAvg") && !!$("hPrice") && !$("hVal") && !$("hCost"));
+    typeIn("hPrice", "120"); act(0); ok("単価：現在値を入れると評価額＝現在値×保有数、損益＝差×保有数", H.value === 1200 && H.cost === 1000 && /\+200円/.test(text("#v-holdings")) );
+    qa("[data-h]").find((b) => /単価テスト/.test(b.textContent)).click(); q('#hAdj [data-d="100"]').click(); act(0); ok("単価：保有数を増やすと、単価のまま評価額と損益が増える", H.shares === 110 && H.value === 13200 && H.value - H.cost === 2200);
+    qa("[data-h]").find((b) => /単価テスト/.test(b.textContent)).click(); ok("単価：直す画面に単価がそのまま入る", $("hAvg").value === "100" && $("hPrice").value === "120"); typeIn("hType", "stock"); act(1); q('[data-act="1"]') && q('[data-act="1"]').click();
+    state.holdings = state.holdings.filter((h) => h.id !== H.id); save(); go("holdings"); }
   { go("mountain"); const y = state.logs.length ? yoyLine(state) : ""; ok("1年前比：前の配当があれば、増減と伸び率が出る（なければ出さない）", y === "" || /1年前比/.test(y)); }
   q('[data-s="goal"]').click(); typeIn("gMonthly", "0"); act(0); ok("設定：目標が0だとエラーで保存しない", sheetOpen() && !q('[data-f="gMonthly"] .err').hidden);
   typeIn("gMonthly", "20,000"); act(0); ok("設定：目標を保存（画面が閉じ、再描画）", !sheetOpen() && state.goal.monthly === 20000 && stored().goal.monthly === 20000);
@@ -226,11 +232,11 @@
     // 評価額の更新日
     addHolding({ name: "評価日テスト", shares: "10", cost: "10000", dps: "10" }); const H = state.holdings[state.holdings.length - 1];
     ok("評価額の日付：評価額が空なら日付も空", H.valueAt === "" && !/評価額が古い/.test(text("#v-holdings")));
-    qa("[data-h]").find((b) => /評価日テスト/.test(b.textContent)).click(); typeIn("hVal", "12000"); act(0);
+    qa("[data-h]").find((b) => /評価日テスト/.test(b.textContent)).click(); typeIn("hPrice", "1200"); act(0);
     ok("評価額の日付：評価額を入れると今日の日付になる", H.valueAt === todayStr(), H.valueAt);
     H.valueAt = "2020-01-01"; renderHoldings(); ok("評価額の日付：30日より古いと「評価額が古い」が出る", /評価額が古い/.test(text("#v-holdings")));
     qa("[data-h]").find((b) => /評価日テスト/.test(b.textContent)).click(); typeIn("hName", "評価日テスト2"); act(0); ok("評価額の日付：評価額を変えずに保存しても日付は変わらない", H.valueAt === "2020-01-01");
-    qa("[data-h]").find((b) => /評価日テスト2/.test(b.textContent)).click(); typeIn("hVal", "13000"); act(0); ok("評価額の日付：評価額を変えると今日に更新される", H.valueAt === todayStr());
+    qa("[data-h]").find((b) => /評価日テスト2/.test(b.textContent)).click(); typeIn("hPrice", "1300"); act(0); ok("評価額の日付：評価額を変えると今日に更新される", H.valueAt === todayStr());
     qa("[data-h]").find((b) => /評価日テスト2/.test(b.textContent)).click(); q('[data-act="1"]').click(); q('[data-act="1"]').click(); ok("評価額の日付：後片付け", state.holdings.length === n0);
   }
 
@@ -238,14 +244,14 @@
   { go("mountain"); ok("前回比：記録が1回だけのときは、前回比の行を出さない", state.history.length === 1 && !/2回たまると/.test(text("#v-mountain")));
     go("holdings"); ok("前回比：記録が1回だけのときは、銘柄にも前回比を出さない", !/前回比/.test(text("#v-holdings")));
     go("analysis"); AN.chart = "trend"; renderAnalysis(); ok("推移：記録が1回だけなら案内を出して落ちない", /2回たまると/.test(text("#v-analysis")) && !q("#v-analysis svg.lc"));
-    const A = state.holdings[0], v0 = A.value > 0 ? A.value : A.cost; state.history[0].d = "2020-01-01"; A.value = v0 + 5000; save();
+    const A = state.holdings[0], v0 = A.value > 0 ? A.value : A.cost; state.history[0].d = "2020-01-01"; A.price = ((v0 + 5000) / A.shares) * unitOf(A); syncTotals(A); save();
     ok("記録：日が変わって評価額が変わると、記録が2件になる", state.history.length === 2 && state.history[1].d === todayStr() && stored().history.length === 2);
     go("mountain"); ok("山：評価額（更新日）・前回比・損益が出る", /評価額/.test(text("#v-mountain")) && /前回（1\/1）比/.test(text("#v-mountain")) && /\+5,000円/.test(text("#v-mountain")) && /評価損益/.test(text("#v-mountain")) && /更新）/.test(text("#v-mountain")));
     ok("山：増えたときは色が「増える」になる", !!q("#v-mountain .r.up"));
     go("holdings"); const rowA = qa("[data-h]").find((b) => /架空A/.test(b.textContent));
     ok("銘柄：評価額・前回比（+5,000円）・損益が出る", /前回比 \+5,000円/.test(rowA.textContent) && /損益/.test(rowA.textContent), rowA.textContent.replace(/\s+/g, " ").slice(0, 80));
     ok("銘柄：増えた銘柄は up、変わらない銘柄は色なし", !!rowA.querySelector(".r .up") && !qa("[data-h]").find((b) => /架空B/.test(b.textContent)).querySelector(".r .up, .r .dn"));
-    A.value = v0 - 3000; save(); go("holdings"); ok("銘柄：減ったときは −と dn の色", /前回比 −3,000円/.test(text("#v-holdings")) && !!q("#v-holdings .r .dn"), text("#v-holdings").slice(0, 80));
+    A.price = ((v0 - 3000) / A.shares) * unitOf(A); syncTotals(A); save(); go("holdings"); ok("銘柄：減ったときは −と dn の色", /前回比 −3,000円/.test(text("#v-holdings")) && !!q("#v-holdings .r .dn"), text("#v-holdings").slice(0, 80));
     go("analysis"); AN.chart = "trend"; AN.filter = "all"; renderAnalysis();
     ok("推移：折れ線（評価額・取得額）と増減が出る", !!q("#v-analysis svg.lc polyline.act") && !!q("#v-analysis svg.lc polyline.cost") && /取得額/.test(text("#v-analysis")) && /値動きの損益/.test(text("#v-analysis")));
     ok("推移：分析の4つの切り替えが横にはみ出さない", (() => { const t = $("aChart"); return t.scrollWidth <= t.clientWidth + 1; })());
@@ -288,7 +294,7 @@
   ok("復元：正しいデータで置き換わる（画面が閉じる）", state.goal.monthly === 33333 && state.holdings.length === 1 && state.holdings[0].name === "復元した銘柄" && !sheetOpen(), state.holdings.length);
   ok("復元：端末にも保存された", stored().goal.monthly === 33333);
   go("settings"); q('[data-s="data"]').click(); ok("復元：直前の復元を元に戻すボタンが出る", !q("#bUndo").hidden);
-  q("#bUndo").click(); ok("復元：元に戻すと復元前の状態に戻る", JSON.stringify(state) === snap, state.holdings.length);
+  q("#bUndo").click(); { const cur = JSON.stringify(state); let k = 0; while (k < cur.length && cur[k] === snap[k]) k++; ok("復元：元に戻すと復元前の状態に戻る", cur === snap, k + ":" + cur.slice(Math.max(0, k - 60), k + 60) + " | " + snap.slice(Math.max(0, k - 60), k + 60)); }
   ok("バックアップ：書き出す内容は読み込める同じ形", (() => { const t = backupText(); const s2 = sanitize(JSON.parse(t)); return JSON.stringify(s2.goal) === JSON.stringify(state.goal) && s2.holdings.length === state.holdings.length; })());
 
 
@@ -354,7 +360,7 @@
   go("holdings"); $("hAdd").click(); const inputs = qa(".inp input, .inp select"), tiny = inputs.filter((i) => parseFloat(getComputedStyle(i).fontSize) < 16);
   ok("入力欄：すべて16px以上（iPhoneで入力時に画面が拡大されない）", inputs.length > 5 && tiny.length === 0, tiny.length);
   ok("入力欄：すべてにラベルがある", inputs.every((i) => q('label[for="' + i.id + '"]')), inputs.filter((i) => !q('label[for="' + i.id + '"]')).map((i) => i.id).join());
-  ok("入力欄：数字の欄は数字キーボードを出す", ["hShares", "hCost"].every((id) => $(id).inputMode === "numeric") && $("hDps").inputMode === "decimal");
+  ok("入力欄：数字の欄は数字キーボードを出す", $("hShares").inputMode === "numeric" && ["hAvg", "hPrice", "hDps"].every((id) => $(id).inputMode === "decimal"));
   ok("入力欄：保存ボタンは下に固定（本文のスクロールと別）", !!q(".sheet-f") && getComputedStyle($("sheet")).position === "fixed" && getComputedStyle(q(".sheet-b")).overflowY === "auto");
   closeSheet();
   ok("アクセシビリティ：ボタンはすべて名前（文字かaria-label）を持つ", qa("button").every((b) => b.textContent.trim() || b.getAttribute("aria-label")), qa("button").filter((b) => !(b.textContent.trim() || b.getAttribute("aria-label"))).length);

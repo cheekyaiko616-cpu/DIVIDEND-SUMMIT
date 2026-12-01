@@ -124,8 +124,8 @@ function openHolding(x) {
     market: "jp",
     sector: "",
     shares: "",
-    cost: "",
-    value: "",
+    avg: "",
+    price: "",
     dps: "",
     benefit: "",
     threshold: "",
@@ -142,16 +142,16 @@ function openHolding(x) {
     fSelect("hAcc", "口座", v.account, ACCOUNTS) +
     fNum("hShares", "保有株数（売却したら0）", v.shares, "株") +
     '<div class="adj" id="hAdj"></div>' +
-    fNum("hCost", "取得額の合計", v.cost, "円") +
+    fNum("hAvg", "取得単価", v.avg, "円", true) +
+    fNum("hPrice", "現在値（空なら取得単価）", v.price, "円", true) +
     '<div id="hDpsW">' +
     fNum("hDps", "1株あたりの年間配当（予想）", v.dps, "円", true) +
     "</div>" +
     fChecks("hMonths", "配当を受け取る月", v.months) +
     '<details class="more"' +
-    (v.sector || v.value || v.benefit || v.threshold || v.nodiv ? " open" : "") +
+    (v.sector || v.benefit || v.threshold || v.nodiv ? " open" : "") +
     "><summary>くわしく</summary>" +
     fText("hSec", "セクター", v.sector, 20) +
-    fNum("hVal", "評価額の合計（空なら取得額で計算）", v.value, "円") +
     '<div class="grid2">' +
     fNum("hBen", "年間の優待価値", v.benefit, "円") +
     fNum("hThr", "優待に必要な株数", v.threshold, "株") +
@@ -181,6 +181,12 @@ function openHolding(x) {
         ? "保有口数（売却したら0）"
         : "保有株数（売却したら0）";
       document.querySelector('[data-f="hShares"] .unit').textContent = idx ? "口" : "株";
+      document.querySelector('[data-f="hAvg"] label').textContent = idx
+        ? "取得単価（1万口あたり）"
+        : "取得単価";
+      document.querySelector('[data-f="hPrice"] label').textContent = idx
+        ? "現在値（1万口あたり。空なら取得単価）"
+        : "現在値（空なら取得単価）";
       const st = idx ? [1000, 10000] : [1, 100]; // 数の増減ボタン
       $("hAdj").innerHTML = [-st[1], -st[0], st[0], st[1]]
         .map(
@@ -233,12 +239,12 @@ function saveHolding() {
     market: $("hMkt").value,
     sector: val("hSec"),
     shares: num("hShares"),
-    cost: num("hCost"),
-    value: num("hVal"),
+    avg: num("hAvg"),
+    price: num("hPrice"),
     valueAt:
-      num("hVal") <= 0
+      num("hPrice") <= 0
         ? ""
-        : editingH && editingH.value === num("hVal") && editingH.valueAt
+        : editingH && editingH.price === num("hPrice") && editingH.valueAt
           ? editingH.valueAt
           : todayStr(),
     dps,

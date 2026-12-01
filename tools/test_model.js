@@ -17,6 +17,13 @@ t("優待の合計：必要株数に届かなければ0", `(()=>{const s=${S};s.
 t("配当除外：年間配当から外れる", `(()=>{const s=${S};s.holdings[0].nodiv=true;return Math.round(annualTotal(s))})()`, Math.round(14500 * 0.79685));
 t("配当除外：優待も外れる", `(()=>{const s=${S};s.goal.benefit=true;s.holdings[0].nodiv=true;return [benefitTotal(s), Math.round(annualTotal(s))]})()`, [0, Math.round(14500 * 0.79685)]);
 t("配当除外：分析の対象（filterList）から外れる", `(()=>{const s=${S};s.holdings[0].nodiv=true;return filterList(s,"all").map((h)=>h.id)})()`, ["b", "c"]);
+t("単価：古い形（合計額）から取得単価・現在値に直る", `(()=>{const h=cleanHolding({shares:10,cost:1000,value:1200});return [h.avg,h.price,h.cost,h.value]})()`, [100, 120, 1000, 1200]);
+t("単価：投信は1万口あたり（取得額÷口数×1万）", `(()=>{const h=cleanHolding({type:"index",shares:480000,cost:480000,value:576000});return [h.avg,h.price,h.cost,h.value]})()`, [10000, 12000, 480000, 576000]);
+t("単価：保有数を変えると取得額・評価額・損益が単価の通りに変わる", `(()=>{const h=cleanHolding({shares:10,avg:100,price:120});h.shares=20;syncTotals(h);return [h.cost,h.value,h.value-h.cost]})()`, [2000, 2400, 400]);
+t("単価：現在値が空なら評価額は0（未入力）", `(()=>{const h=cleanHolding({shares:10,avg:100});return [h.value,holdingValue(h)]})()`, [0, 1000]);
+t("単価：買い増しの記録で平均の取得単価に直る", `(()=>{const s=DEFAULT_STATE();s.holdings=[cleanHolding({id:"a",shares:10,avg:100,price:120})];applyLog(s,{hid:"a",amount:2000,shares:10},1);const h=s.holdings[0];return [h.shares,h.avg,h.cost,h.value]})()`, [20, 150, 3000, 2400]);
+t("単価：記録を取り消すと元の単価に戻る", `(()=>{const s=DEFAULT_STATE();s.holdings=[cleanHolding({id:"a",shares:10,avg:100,price:120})];const l={hid:"a",amount:2000,shares:10};applyLog(s,l,1);applyLog(s,l,-1);const h=s.holdings[0];return [h.shares,h.avg,h.cost]})()`, [10, 100, 1000]);
+t("単価：保存の点検をもう一度通しても同じ", `(()=>{const h=cleanHolding({shares:7,cost:1000,value:1300});return JSON.stringify(cleanHolding(h))===JSON.stringify(h)})()`, true);
 t("配当除外：保存の点検で残る・既定は含める", `(()=>{const s=${S};s.holdings[0].nodiv=true;const r=sanitize(JSON.parse(JSON.stringify(s)));return [r.holdings[0].nodiv, r.holdings[1].nodiv]})()`, [true, false]);
 t("1年前の配当：その後の買付分を引く", `(()=>{const s=${S};s.logs=[{id:"l1",month:addMonths(monthStr(),-2),hid:"b",amount:100000,shares:50}];return Math.round(annualAt(s,addMonths(monthStr(),-12)))})()`, Math.round(20000 + 14500 * 0.79685 - 50 * 145 * 0.79685));
 t("達成率", `Math.round(progress(${S})*10)/10`, Math.round((20000 + 14500 * 0.79685) / 120000 * 1000) / 10);

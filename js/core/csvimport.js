@@ -157,9 +157,13 @@ function applyImport(st, plan) {
   let over = 0;
   plan.items.forEach((x) => {
     if (x.match) {
-      x.match.shares = x.row.shares;
-      x.match.cost = x.row.cost;
-      x.match.value = x.row.value;
+      const m = x.match,
+        r = x.row,
+        u = unitOf(m);
+      m.shares = r.shares;
+      m.avg = r.shares > 0 ? (r.cost / r.shares) * u : 0;
+      m.price = r.shares > 0 && r.value > 0 ? (r.value / r.shares) * u : 0;
+      syncTotals(m);
       x.match.valueAt = x.row.value > 0 ? todayStr() : "";
       return;
     }
