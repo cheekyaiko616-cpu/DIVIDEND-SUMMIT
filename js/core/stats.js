@@ -14,14 +14,15 @@ function summary(list, g, base, after) {
     count: list.length,
   };
 }
-// 分け方。銘柄・セクター・カテゴリ（市場）は配当額、利回りは評価額（取得額）の割合
+// 分け方。銘柄・セクター・カテゴリ（市場）は配当額（配当が無い組は評価額）、利回りは評価額（取得額）の割合
 function distribution(list, g, mode, base, after) {
-  const map = new Map();
+  const map = new Map(),
+    noDiv = list.every((h) => divOf(h, g, after) <= 0); // 配当が出ない組（投信だけなど）は、評価額（取得額）の割合で見せる
   list.forEach((h) => {
     const val = base === "value" ? holdingValue(h) : h.cost,
       d = divOf(h, g, after);
     let key,
-      amt = d;
+      amt = noDiv ? val : d;
     if (mode === "name") key = h.name;
     else if (mode === "sector") key = h.sector || "未設定";
     else if (mode === "cat") key = MARKETS[h.market] || "その他";

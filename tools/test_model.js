@@ -47,6 +47,8 @@ t("税引前の年間配当", `summary(${L}.holdings,${L}.goal,"cost",false).ann
 t("年利(評価額基準)", `Math.round(summary(${L}.holdings,${L}.goal,"value",true).yieldPct*100)/100`, Math.round((20000 + 14500 * 0.79685) / (700000 + 340000 + 480000) * 10000) / 100);
 t("評価額が空なら取得額", `holdingValue(${L}.holdings[1])`, 340000);
 t("カテゴリ別の分け方", `distribution(${L}.holdings,${L}.goal,"cat","cost",true).map(x=>x.label)`, ["日本", "米国"]);
+t("投信だけの絞り込みでも、円チャートに銘柄が出る（評価額の割合）", `distribution(filterList(${L},"fund"),${L}.goal,"name","value",true).map(x=>x.label)`, ["C"]);
+t("投信だけの絞り込み：カテゴリも出る", `distribution(filterList(${L},"fund"),${L}.goal,"cat","cost",true).map(x=>x.label)`, ["投信"]);
 t("利回り帯に投信(0%)を含む", `distribution(${L}.holdings,${L}.goal,"yield","cost",true).map(x=>x.label)[0]`, "0.0〜0.5%");
 t("ツリーマップの面積合計", `Math.round(treemap(distribution(${L}.holdings,${L}.goal,"name","cost",true),0,0,320,260,true).reduce((a,r)=>a+r.w*r.h,0))`, 320 * 260);
 t("過去の配当の逆算", `(()=>{const s=${S};s.logs=[{month:"2026-11",hid:"a",shares:10,amount:30000}];return [Math.round(annualAt(s,"2026-10")),Math.round(annualAt(s,"2026-11"))]})()`, [Math.round(20000 + 14500 * 0.79685 - 1000), Math.round(20000 + 14500 * 0.79685)]);

@@ -131,6 +131,7 @@
     qa("[data-h]").find((b) => /単価テスト/.test(b.textContent)).click(); q('#hAdj [data-d="100"]').click(); act(0); ok("単価：保有数を増やすと、単価のまま評価額と損益が増える", H.shares === 110 && H.value === 13200 && H.value - H.cost === 2200);
     qa("[data-h]").find((b) => /単価テスト/.test(b.textContent)).click(); ok("単価：直す画面に単価がそのまま入る", $("hAvg").value === "100" && $("hPrice").value === "120"); typeIn("hType", "stock"); act(1); q('[data-act="1"]') && q('[data-act="1"]').click();
     state.holdings = state.holdings.filter((h) => h.id !== H.id); save(); go("holdings"); }
+  { go("analysis"); AN.filter = "fund"; AN.chart = "pie"; renderAnalysis(); ok("分析：投信で絞ると、インデックスが円チャートと内訳に出る", !!q("#v-analysis svg") && /全世界インデックス/.test(text("#v-analysis"))); AN.filter = "all"; renderAnalysis(); go("mountain"); }
   { go("mountain"); const y = state.logs.length ? yoyLine(state) : ""; ok("1年前比：前の配当があれば、増減と伸び率が出る（なければ出さない）", y === "" || /1年前比/.test(y)); }
   q('[data-s="goal"]').click(); typeIn("gMonthly", "0"); act(0); ok("設定：目標が0だとエラーで保存しない", sheetOpen() && !q('[data-f="gMonthly"] .err').hidden);
   typeIn("gMonthly", "20,000"); act(0); ok("設定：目標を保存（画面が閉じ、再描画）", !sheetOpen() && state.goal.monthly === 20000 && stored().goal.monthly === 20000);
