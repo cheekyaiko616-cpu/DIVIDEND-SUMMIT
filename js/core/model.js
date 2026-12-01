@@ -69,6 +69,8 @@ function cleanHolding(h) {
     valueAt: /^\d{4}-\d{2}-\d{2}$/.test(o.valueAt) ? o.valueAt : "",
     benefit: nonNeg(o.benefit),
     threshold: nonNeg(o.threshold),
+    goalS: nonNeg(o.goalS), // 短期の目標株数（0=なし）
+    goalL: nonNeg(o.goalL), // 長期の目標株数（0=なし）
     prio: [1, 3].includes(Number(o.prio)) ? Number(o.prio) : 2, // 優先度：1高・2中・3低
     nodiv: o.nodiv === true,
     months: Array.isArray(o.months)

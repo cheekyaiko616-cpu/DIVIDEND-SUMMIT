@@ -144,6 +144,11 @@
   { go("mountain"); state.holdings.forEach((h) => { h.valueAt = ""; }); renderMountain(); const hh = Math.round($("v-mountain").getBoundingClientRect().height);   // 知らせが出ている最悪の状態でも、「くわしく」まで1画面（約600px）
     ok("ホーム：「くわしく」まで1画面に収まる（高さ " + hh + "px）", hh <= 600 && !!q("#v-mountain details.more summary")); state.holdings.forEach((h) => { h.valueAt = todayStr(); }); renderMountain(); }
   { go("mountain"); const dt = q("#v-mountain details.more"); dt.open = false; ok("ホーム：「くわしく」を開くまでスクロールしない", getComputedStyle(q("main")).overflowY === "hidden"); dt.open = true; ok("ホーム：「くわしく」を開くとスクロールできる", getComputedStyle(q("main")).overflowY === "auto"); dt.open = false; }
+  { go("holdings"); const gh = state.holdings.find((h) => h.shares > 0 && h.type === "stock"), s0 = gh.shares;
+    q('[data-h="' + gh.id + '"]').click(); typeIn("hGoalS", String(s0 + 10)); typeIn("hGoalL", String(s0 + 50)); act(0);
+    ok("目標株数：短期・長期を保存できる", gh.goalS === s0 + 10 && gh.goalL === s0 + 50);
+    ok("目標株数：一覧には出さない（メモとして残すだけ）", !/目標|まであと/.test(q('[data-h="' + gh.id + '"]').textContent));
+    gh.shares = s0; gh.goalS = 0; gh.goalL = 0; save(); go("mountain"); }
   { go("mountain"); ok("ホーム評価額：個別株と投信の切替がある", !!$("vKind") && $("vKind").querySelectorAll("button").length === 3);
     const sum = (f) => state.holdings.filter((h) => h.shares > 0 && f(h)).reduce((a, h) => a + holdingValue(h), 0), yenT = (n) => n.toLocaleString("ja-JP") + "円";
     q('#vKind [data-v="stock"]').click(); ok("ホーム評価額：個別株だけの評価額になる", text("#v-mountain").includes(yenT(sum((h) => h.type === "stock"))) && q('#vKind [data-v="stock"]').classList.contains("on"));

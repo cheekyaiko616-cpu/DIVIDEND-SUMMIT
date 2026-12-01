@@ -150,6 +150,8 @@ function openHolding(x) {
     dps: "",
     benefit: "",
     threshold: "",
+    goalS: "",
+    goalL: "",
     prio: 2,
     nodiv: false,
     months: [],
@@ -165,6 +167,10 @@ function openHolding(x) {
     fSelect("hPrio", "優先度", String(v.prio), { 1: "高", 2: "中", 3: "低" }) +
     fNum("hShares", "保有株数（売却したら0）", v.shares, "株") +
     '<div class="adj" id="hAdj"></div>' +
+    '<div class="grid2">' +
+    fNum("hGoalS", "短期の目標株数", v.goalS || "", "株") +
+    fNum("hGoalL", "長期の目標株数", v.goalL || "", "株") +
+    "</div>" +
     fNum("hAvg", "取得単価", v.avg, "円", true) +
     fNum("hPrice", "現在値（空なら取得単価）", v.price, "円", true) +
     '<div id="hDpsW">' +
@@ -274,6 +280,8 @@ function saveHolding() {
     dpsAt: editingH && editingH.dps === dps ? editingH.dpsAt : todayStr(),
     benefit: num("hBen"),
     threshold: num("hThr"),
+    goalS: num("hGoalS"),
+    goalL: num("hGoalL"),
     prio: Number($("hPrio").value),
     nodiv: $("hNoDiv").value === "1",
     months: checked("hMonths"),
