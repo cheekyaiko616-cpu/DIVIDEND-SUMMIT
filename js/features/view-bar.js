@@ -49,17 +49,11 @@ function focusText(s, r) {
     yen(r.annual) +
     ")</span></div>";
   if (r.done) return t + '<p class="sub">' + ymLabel(r.reached) + "</p>";
-  const b = bestStock(s),
-    parts = [r.plan ? "計画 " + ymLabel(r.plan) : "", r.eta ? "予測 " + ymLabel(r.eta) : ""].filter(Boolean);
+  const parts = [r.plan ? "計画 " + ymLabel(r.plan) : "", r.eta ? "予測 " + ymLabel(r.eta) : ""].filter(
+    Boolean,
+  );
   t += "<p>あと <b>" + yen(r.annual - total) + "</b>（月 " + yen((r.annual - total) / 12) + "）</p>";
   if (parts.length) t += '<p class="sub">' + parts.join(" ／ ") + "</p>";
-  if (b)
-    t +=
-      '<p class="sub">' +
-      esc(b.name) +
-      " なら、あと約 " +
-      sharesNeeded(r.annual - total, b, s.goal).toLocaleString() +
-      "株</p>";
   return t;
 }
 // 計画線と実績線のグラフ。注目する到達点の線を強調する。縦軸は変化が見える範囲に絞る

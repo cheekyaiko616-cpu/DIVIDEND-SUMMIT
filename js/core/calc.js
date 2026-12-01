@@ -2,7 +2,7 @@
 // ===== 配当・進み具合の計算 =====
 // 役割: 税引後の配当・達成率・次の合目・到達予測・元本の内訳。画面に触れない
 // 依存: util.js, model.js
-// 公開: taxFactor, netDividend, divOf, dueOf, thisMon, holdingValue, annualTotal, targetAnnual, progress, nextMilestone, bestStock, sharesNeeded, stockYield, forecastMonths, nisaUsed, coreRatio, applyLog, monthClimb, staleDays, daysSince, valueStale, filterList, benefitTotal
+// 公開: taxFactor, netDividend, divOf, dueOf, thisMon, holdingValue, annualTotal, targetAnnual, progress, nextMilestone, updateDay, stockYield, forecastMonths, nisaUsed, coreRatio, applyLog, monthClimb, staleDays, daysSince, valueStale, filterList, benefitTotal
 const TAX = 0.79685; // 特定口座：所得税15.315%＋住民税5%＝20.315%を引いた残りの割合
 // NISAは、受け取り方式が「非課税」のときだけ税がかからない（設定で切り替える）
 const taxFactor = (h, g) => (h.account === "specific" ? TAX : g.nisaTaxFree ? 1 : TAX);
@@ -26,24 +26,18 @@ function nextMilestone(s) {
     m = MILESTONES.find((x) => x.p > pct);
   return m ? { n: m.n, p: m.p, remain: Math.max(0, (targetAnnual(s) * m.p) / 100 - annualTotal(s)) } : null;
 }
-// 取得額あたりの手取り配当が最も高い個別株
-function bestStock(s) {
-  let best = null,
-    by = 0;
-  s.holdings.forEach((h) => {
-    if (h.type !== "stock" || h.nodiv || h.shares <= 0 || h.dps <= 0 || h.cost <= 0) return;
-    const y = (h.dps * taxFactor(h, s.goal)) / (h.cost / h.shares);
-    if (y > by) {
-      by = y;
-      best = h;
+// 現在値の更新日は毎月15日。今日以前でいちばん近い15日（YYYY-MM-DD）
+function updateDay(today) {
+  let [y, m, d] = today.split("-").map(Number);
+  if (d < 15) {
+    m -= 1;
+    if (m < 1) {
+      m = 12;
+      y -= 1;
     }
-  });
-  return best;
+  }
+  return y + "-" + String(m).padStart(2, "0") + "-15";
 }
-const sharesNeeded = (remain, h, g) => {
-  const per = h.dps * taxFactor(h, g);
-  return per > 0 ? Math.ceil(remain / per) : 0;
-};
 // 個別株の取得額あたりの手取り配当。到達予測に使う（配当の再投資と増配・減配は含めない）
 function stockYield(s) {
   const st = s.holdings.filter((h) => h.type === "stock" && !h.nodiv);

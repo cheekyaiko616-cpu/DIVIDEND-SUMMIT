@@ -10,6 +10,7 @@ const SORTS = [
   ["div", "配当額"],
   ["yield", "利回り"],
   ["sector", "セクター"],
+  ["prio", "優先度"],
 ];
 function sortList(list) {
   const g = state.goal,
@@ -17,6 +18,7 @@ function sortList(list) {
     a = [...list];
   if (HS.sort === "div") a.sort((x, y) => netDividend(y, g) - netDividend(x, g));
   else if (HS.sort === "yield") a.sort((x, y) => yld(y) - yld(x));
+  else if (HS.sort === "prio") a.sort((x, y) => x.prio - y.prio || x.name.localeCompare(y.name, "ja"));
   else if (HS.sort === "sector")
     a.sort(
       (x, y) =>
@@ -32,6 +34,7 @@ function holdingRow(x, cmp) {
         ? '<span class="badge">優待' + x.threshold + "株</span>"
         : '<span class="badge w">優待まで' + (x.threshold - x.shares) + "株</span>"
       : "";
+  const pr = x.prio === 2 ? "" : '<span class="badge">優先 ' + (x.prio === 1 ? "高" : "低") + "</span>";
   const nd = x.nodiv ? '<span class="badge">配当除外</span>' : "";
   const old =
     (staleDays(x) > 365 ? '<span class="badge w">配当が古い</span>' : "") +
@@ -49,11 +52,19 @@ function holdingRow(x, cmp) {
     );
   const v = holdingValue(x),
     c = cmp && cmp.items[x.id],
-    pl = x.value > 0 ? x.value - x.cost : null;
+    pl = x.value > 0 ? x.value - x.cost : null,
+    dv = netDividend(x, state.goal),
+    main =
+      HS.sort === "div"
+        ? yen(dv) + "/年"
+        : HS.sort === "yield"
+          ? (v > 0 ? ((dv / v) * 100).toFixed(2) : "0.00") + "%"
+          : yen(v);
   return (
     head +
     name +
     ben +
+    pr +
     nd +
     old +
     '<br><span class="sub">' +
@@ -63,9 +74,13 @@ function holdingRow(x, cmp) {
     (x.type === "index" ? "口" : "株") +
     (x.type === "stock" && !x.dps && !x.nodiv ? " ・ 配当未入力" : "") +
     '</span><br><span class="sub">' +
-    (x.nodiv ? "配当の計算に入れない" : "配当 " + yen(netDividend(x, state.goal)) + "/年") +
+    (HS.sort === "div" || HS.sort === "yield"
+      ? "評価額 " + yen(v)
+      : x.nodiv
+        ? "配当の計算に入れない"
+        : "配当 " + yen(dv) + "/年") +
     '</span></span><span class="r">' +
-    yen(v) +
+    main +
     '<br><span class="sub ' +
     (c ? dcls(c.dv) : "") +
     '">' +
@@ -129,6 +144,7 @@ function openHolding(x) {
     dps: "",
     benefit: "",
     threshold: "",
+    prio: 2,
     nodiv: false,
     months: [],
   };
@@ -140,6 +156,7 @@ function openHolding(x) {
     fSelect("hMkt", "市場", v.market, MARKETS) +
     "</div>" +
     fSelect("hAcc", "口座", v.account, ACCOUNTS) +
+    fSelect("hPrio", "優先度", String(v.prio), { 1: "高", 2: "中", 3: "低" }) +
     fNum("hShares", "保有株数（売却したら0）", v.shares, "株") +
     '<div class="adj" id="hAdj"></div>' +
     fNum("hAvg", "取得単価", v.avg, "円", true) +
@@ -251,6 +268,7 @@ function saveHolding() {
     dpsAt: editingH && editingH.dps === dps ? editingH.dpsAt : todayStr(),
     benefit: num("hBen"),
     threshold: num("hThr"),
+    prio: Number($("hPrio").value),
     nodiv: $("hNoDiv").value === "1",
     months: checked("hMonths"),
   });

@@ -111,6 +111,24 @@
     });
     ["mountain", "holdings", "analysis", "log", "settings"].forEach((t) => { go(t); chk(); }); AN.chart = "bar"; go("analysis"); renderAnalysis(); chk(); AN.chart = "pie"; renderAnalysis(); go("mountain");
     ok("文字の位置：ボタン・ピル・バッジの文字が枠の上下中央（" + bad.slice(0, 4).join(" / ") + "）", bad.length === 0); }
+  { const bad2 = [];   // 同じカードの中で、右寄せの数字（.r）の右端がそろっているか
+    const chk2 = (tag) => document.querySelectorAll(".card").forEach((c) => {
+      if (c.closest("[hidden]")) return;
+      const rs = [...c.querySelectorAll(":scope > .row > .r, :scope > button > .row > .r, :scope > .row .r")].filter((e) => e.textContent.trim() && e.getBoundingClientRect().width > 0);
+      if (rs.length < 2) return;
+      const es = rs.map((e) => { const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect().right; }), mx = Math.max(...es), mn = Math.min(...es);
+      if (mx - mn > 2.5) bad2.push(tag + ":" + c.textContent.trim().slice(0, 10) + ":" + (mx - mn).toFixed(1));
+    });
+    ["mountain", "holdings", "analysis", "log", "settings"].forEach((t) => { go(t); chk2(t); }); go("mountain");
+    ok("文字の位置：同じカードの右寄せの数字は右端がそろう（" + bad2.slice(0, 4).join(" / ") + "）", bad2.length === 0); }
+  { go("holdings"); q('#hSort [data-v="div"]').click(); ok("銘柄：配当額順は右に年間配当", /円\/年/.test(q("#v-holdings .card .r").textContent));
+    q('#hSort [data-v="yield"]').click(); ok("銘柄：利回り順は右に利回り%", /%$/.test(q("#v-holdings .card .r").firstChild.textContent.trim()));
+    q('#hSort [data-v="added"]').click(); go("mountain"); }
+  { go("mountain"); ok("ホーム評価額：個別株と投信の切替がある", !!$("vKind") && $("vKind").querySelectorAll("button").length === 3);
+    const sum = (f) => state.holdings.filter((h) => h.shares > 0 && f(h)).reduce((a, h) => a + holdingValue(h), 0), yenT = (n) => n.toLocaleString("ja-JP") + "円";
+    q('#vKind [data-v="stock"]').click(); ok("ホーム評価額：個別株だけの評価額になる", text("#v-mountain").includes(yenT(sum((h) => h.type === "stock"))) && q('#vKind [data-v="stock"]').classList.contains("on"));
+    q('#vKind [data-v="index"]').click(); ok("ホーム評価額：投信だけの評価額になる", text("#v-mountain").includes(yenT(sum((h) => h.type === "index"))));
+    q('#vKind [data-v="all"]').click(); ok("ホーム評価額：全体に戻る", text("#v-mountain").includes(yenT(sum(() => true)))); }
   { const d0 = state.history.length ? state.history[0].d : null, b0 = state.backupAt;
     if (d0) state.history[0].d = "2020-01-01";
     state.backupAt = ""; renderSettings(); ok("設定：バックアップ未実施と表示", /未実施/.test(text("#v-settings")));
@@ -119,6 +137,20 @@
     state.backupAt = "2020-01-01"; renderMountain(); ok("ホーム：30日より古ければ日数で知らせる", !!q("#mBk") && /日前/.test(q("#mBk").textContent));
     q("#mBk").click(); ok("ホーム：知らせを押すと設定の画面へ", $("v-settings").classList.contains("on") || !$("v-settings").hidden);
     state.backupAt = b0 || ""; if (d0) state.history[0].d = d0; go("settings"); }
+  { go("mountain"); ok("ホーム：「この銘柄なら、あと約N株」の行はない", !/なら、あと約/.test(text("#v-mountain")));
+    const d0 = state.history.length ? state.history[0].d : null, v0 = state.holdings.map((h) => h.valueAt);
+    if (d0) state.history[0].d = "2020-01-01";
+    state.holdings.forEach((h) => { h.valueAt = "2020-01-01"; }); renderMountain();
+    ok("更新のお知らせ：15日の更新が済んでいなければ、ホームに出る", !!q("#mUp") && /前回 1\/1/.test(q("#mUp").textContent));
+    q("#mUp").click(); ok("更新のお知らせ：押すと取り込みの画面が開く", sheetOpen() && /取り込み/.test(text("#sheet"))); closeSheet(); go("mountain");
+    state.holdings[0].valueAt = todayStr(); renderMountain(); ok("更新のお知らせ：更新済みなら出ない", !q("#mUp"));
+    state.holdings.forEach((h) => { h.valueAt = ""; }); renderMountain(); ok("更新のお知らせ：現在値が一度も未更新なら「未更新」と出る", !!q("#mUp") && /未更新/.test(q("#mUp").textContent));
+    state.history[0].d = todayStr(); renderMountain(); ok("更新のお知らせ：使い始めが今日なら出さない", !q("#mUp"));
+    state.holdings.forEach((h, i) => { h.valueAt = v0[i]; }); if (d0) state.history[0].d = d0; go("settings"); }
+  { go("holdings"); const h0 = state.holdings[0]; qa("[data-h]")[0].click(); ok("優先度：銘柄の入力に「優先度」がある（既定は中）", !!$("hPrio") && $("hPrio").value === "2");
+    pick("hPrio", "1"); act(0); ok("優先度：高にすると保存され、一覧に「優先 高」が出る", state.holdings.find((h) => h.id === h0.id).prio === 1 && /優先 高/.test(text("#v-holdings")) && stored().holdings.find((h) => h.id === h0.id).prio === 1);
+    go("holdings"); q('#hSort [data-v="prio"]').click(); ok("優先度：優先度の順に並べ替えられる（高が先頭）", qa("[data-h]")[0].textContent.includes(h0.name), qa("[data-h]")[0].textContent.slice(0, 20));
+    q('#hSort [data-v="added"]').click(); state.holdings.forEach((h) => { h.prio = 2; }); save(); ok("優先度：中は印が出ない", !/優先 /.test(text("#v-holdings"))); go("holdings"); }
   { go("mountain"); const h0 = state.holdings[0], b0 = [h0.benefit, h0.threshold], g0 = state.goal.benefit; h0.benefit = 5000; h0.threshold = 0; state.goal.benefit = false; save();
     const a0 = annualTotal(state); ok("優待：優待を入れた銘柄があると、ホームに切替ボタンが出る（除く）", !!q("#mBen") && /優待：除く/.test(q("#mBen").textContent));
     q("#mBen").click(); ok("優待：1回押すと含めた数字になり、保存される", state.goal.benefit === true && Math.abs(annualTotal(state) - a0 - benefitTotal(state)) < 1 && stored().goal.benefit === true && /優待：含む/.test(q("#mBen").textContent));
@@ -260,7 +292,7 @@
     A.price = ((v0 - 3000) / A.shares) * unitOf(A); syncTotals(A); save(); go("holdings"); ok("銘柄：減ったときは −と dn の色", /前回比 −3,000円/.test(text("#v-holdings")) && !!q("#v-holdings .r .dn"), text("#v-holdings").slice(0, 80));
     go("analysis"); AN.chart = "trend"; AN.filter = "all"; renderAnalysis();
     ok("推移：折れ線（評価額・取得額）と増減が出る", !!q("#v-analysis svg.lc polyline.act") && !!q("#v-analysis svg.lc polyline.cost") && /取得額/.test(text("#v-analysis")) && /値動きの損益/.test(text("#v-analysis")));
-    ok("推移：分析の4つの切り替えが横にはみ出さない", (() => { const t = $("aChart"); return t.scrollWidth <= t.clientWidth + 1; })());
+    ok("分析：銘柄の種類とグラフは、1行に並ぶ選択欄（iPhoneではドラムロール）", $("aFilter").tagName === "SELECT" && $("aChart").tagName === "SELECT" && Math.abs($("aFilter").getBoundingClientRect().top - $("aChart").getBoundingClientRect().top) < 2 && qa("#v-analysis .subtabs").length === 0);
     AN.filter = "us"; renderAnalysis(); ok("推移：市場で絞り込める（米国）", !!q("#v-analysis svg.lc") || /2回たまると/.test(text("#v-analysis"))); AN.filter = "all"; AN.chart = "pie";
     ok("記録：バックアップにも履歴が入り、読み込める", JSON.parse(backupText()).history.length === 2 && sanitize(JSON.parse(backupText())).history.length === 2);
   }
@@ -283,8 +315,8 @@
   ok("分析：192通りの組み合わせがすべて描ける（NaN・undefinedなし）", combos === 192 && fails.length === 0, combos + " " + fails.slice(0, 3).join("|"));
   AN.filter = "all"; AN.chart = "pie"; AN.mode = "name"; AN.base = "value"; AN.after = true; renderAnalysis();
   q("#aTax").click(); ok("分析：税引前に切り替わる", /引前/.test(text("#aTax")) && AN.after === false); q("#aBase").click(); ok("分析：取得額に切り替わる", /基準：取得額/.test(text("#aBase")));
-  q('#aFilter [data-v="us"]').click(); ok("分析：米国で絞り込める", AN.filter === "us" && /架空B/.test(text("#v-analysis")) && !/架空A/.test(text("#v-analysis")));
-  q('#aChart [data-v="tree"]').click(); ok("分析：ツリーマップ", !!q("svg.tm")); q('#aChart [data-v="bar"]').click(); ok("分析：月別チャート", qa(".bars .bc").length === 12);
+  pick("aFilter", "us"); ok("分析：米国で絞り込める", AN.filter === "us" && /架空B/.test(text("#v-analysis")) && !/架空A/.test(text("#v-analysis")));
+  pick("aChart", "tree"); ok("分析：ツリーマップ", !!q("svg.tm")); pick("aChart", "bar"); ok("分析：月別チャート", qa(".bars .bc").length === 12);
   AN.filter = "all"; AN.chart = "pie"; AN.after = true; AN.base = "value";
 
   // ===== 9. バックアップ・復元 =====

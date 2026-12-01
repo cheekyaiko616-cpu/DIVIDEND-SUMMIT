@@ -17,6 +17,10 @@ t("優待の合計：必要株数に届かなければ0", `(()=>{const s=${S};s.
 t("配当除外：年間配当から外れる", `(()=>{const s=${S};s.holdings[0].nodiv=true;return Math.round(annualTotal(s))})()`, Math.round(14500 * 0.79685));
 t("配当除外：優待も外れる", `(()=>{const s=${S};s.goal.benefit=true;s.holdings[0].nodiv=true;return [benefitTotal(s), Math.round(annualTotal(s))]})()`, [0, Math.round(14500 * 0.79685)]);
 t("配当除外：分析の対象（filterList）から外れる", `(()=>{const s=${S};s.holdings[0].nodiv=true;return filterList(s,"all").map((h)=>h.id)})()`, ["b", "c"]);
+t("更新日：15日以降はその月の15日", `updateDay("2026-12-15")`, "2026-12-15");
+t("更新日：14日までは前の月の15日", `updateDay("2026-12-14")`, "2026-11-15");
+t("更新日：年をまたぐ", `updateDay("2026-01-03")`, "2025-12-15");
+t("優先度：既定は中・不正な値は中に直る", `[cleanHolding({}).prio, cleanHolding({prio:1}).prio, cleanHolding({prio:3}).prio, cleanHolding({prio:9}).prio]`, [2, 1, 3, 2]);
 t("単価：古い形（合計額）から取得単価・現在値に直る", `(()=>{const h=cleanHolding({shares:10,cost:1000,value:1200});return [h.avg,h.price,h.cost,h.value]})()`, [100, 120, 1000, 1200]);
 t("単価：投信は1万口あたり（取得額÷口数×1万）", `(()=>{const h=cleanHolding({type:"index",shares:480000,cost:480000,value:576000});return [h.avg,h.price,h.cost,h.value]})()`, [10000, 12000, 480000, 576000]);
 t("単価：保有数を変えると取得額・評価額・損益が単価の通りに変わる", `(()=>{const h=cleanHolding({shares:10,avg:100,price:120});h.shares=20;syncTotals(h);return [h.cost,h.value,h.value-h.cost]})()`, [2000, 2400, 400]);
@@ -28,8 +32,6 @@ t("配当除外：保存の点検で残る・既定は含める", `(()=>{const s
 t("1年前の配当：その後の買付分を引く", `(()=>{const s=${S};s.logs=[{id:"l1",month:addMonths(monthStr(),-2),hid:"b",amount:100000,shares:50}];return Math.round(annualAt(s,addMonths(monthStr(),-12)))})()`, Math.round(20000 + 14500 * 0.79685 - 50 * 145 * 0.79685));
 t("達成率", `Math.round(progress(${S})*10)/10`, Math.round((20000 + 14500 * 0.79685) / 120000 * 1000) / 10);
 t("次の合目は3合目", `nextMilestone(${S}).n`, 3);
-t("最良銘柄はB(手取り3.40%>3.33%)", `bestStock(${S}).id`, "b");
-t("必要株数", `sharesNeeded(1000,{dps:100,account:"nisa_growth"},{nisaTaxFree:true})`, 10);
 t("NISA使用額", `nisaUsed(${S}).total`, 1080000);
 t("コア比率", `Math.round(coreRatio(${S}).corePct)`, 34);
 t("月別カレンダー6月", `Math.round(monthlyOf(${S}.holdings,${S}.goal,true)[5])`, 10000);

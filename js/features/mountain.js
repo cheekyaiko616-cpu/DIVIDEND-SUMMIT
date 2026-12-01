@@ -18,6 +18,7 @@ function renderMountain() {
     nu = nisaUsed(s),
     mc = monthClimb(s, monthStr());
   el.innerHTML =
+    updateCard(s) +
     backupCard(s) +
     '<div class="card"><div class="sub">目標に対する割合（年間の配当 ÷ 目標）</div><div class="big">' +
     progress(s).toFixed(1) +
@@ -62,7 +63,16 @@ function renderMountain() {
     "</span></div></div></details>";
   if ($("mBen")) $("mBen").onclick = toggleBenefit;
   if ($("mBen")) $("mBen").onclick = toggleBenefit;
+  if ($("mUp"))
+    $("mUp").onclick = () => {
+      document.querySelector('[data-tab="settings"]').click();
+      document.querySelector('[data-s="import"]').click(); // 取り込みを開く
+    };
   if ($("mBk")) $("mBk").onclick = () => document.querySelector('[data-tab="settings"]').click();
+  bindSeg("vKind", (v) => {
+    HV.kind = v;
+    renderMountain();
+  });
   bindSeg("mvFocus", (v) => {
     MV.focus = Number(v);
     renderMountain();

@@ -1,30 +1,55 @@
 "use strict";
 // ===== ホームのカード：評価額・バックアップの知らせ・今月と来月の配当・年間の数字 =====
 // 役割: ホームに並べる小さなカードと行の部品。数字を出すだけで、状態は変えない
-// 依存: util.js, calc.js, plan.js, history.js, storage.js
-// 公開: valueCard, backupCard, dueCard, barRow, statRows, paceText, yoyLine, benefitChip, toggleBenefit
-// 評価額・前回比・評価損益
+// 依存: util.js, calc.js, plan.js, history.js, storage.js, fields.js
+// 公開: HV, valueCard, backupCard, updateCard, dueCard, barRow, statRows, paceText, yoyLine, benefitChip, toggleBenefit
+// 評価額・前回比・評価損益。個別株と投信を分けて見られる（両方あるときだけ切替を出す。保存しない）
+const HV = { kind: "all" };
+const VKINDS = [
+  ["all", "全体"],
+  ["stock", "個別株"],
+  ["index", "投信"],
+];
 function valueCard(s) {
-  const act = s.holdings.filter((h) => h.shares > 0);
-  if (!act.length) return "";
-  const v = act.reduce((a, h) => a + holdingValue(h), 0),
+  const all = s.holdings.filter((h) => h.shares > 0);
+  if (!all.length) return "";
+  const both = all.some((h) => h.type === "stock") && all.some((h) => h.type === "index"),
+    kind = both ? HV.kind : "all",
+    act = kind === "all" ? all : all.filter((h) => h.type === kind),
+    v = act.reduce((a, h) => a + holdingValue(h), 0),
     c = act.reduce((a, h) => a + h.cost, 0),
     p = compare(s),
     last = s.history.length ? s.history[s.history.length - 1].d : "";
+  const dv = p ? act.reduce((a, h) => a + (p.items[h.id] ? p.items[h.id].dv : 0), 0) : 0,
+    pct = v - dv > 0 ? (dv / (v - dv)) * 100 : 0;
   const r = (l, x, cls) =>
     '<div class="row"><span>' + l + '</span><span class="r ' + (cls || "") + '">' + x + "</span></div>";
   return (
     '<div class="card">' +
+    (both ? segHtml("vKind", kind, VKINDS) : "") +
     r("評価額" + (last ? "（" + mdStr(last) + "更新）" : ""), yen(v)) +
     (p
       ? r(
           "前回（" + mdStr(p.since) + "）比",
-          sgn(p.dv) + "（" + (p.dvPct >= 0 ? "+" : "−") + Math.abs(p.dvPct).toFixed(1) + "%）",
-          dcls(p.dv),
+          sgn(dv) + " (" + (pct >= 0 ? "+" : "−") + Math.abs(pct).toFixed(1) + "%)",
+          dcls(dv),
         )
       : "") +
     r("評価損益", sgn(v - c), dcls(v - c)) +
     "</div>"
+  );
+}
+// 毎月15日になっても現在値が更新されていないとき、ホームに出す（記録開始がその15日より後なら出さない）。押すと取り込みへ
+function updateCard(s) {
+  const act = s.holdings.filter((h) => h.shares > 0),
+    due = updateDay(todayStr()),
+    first = s.history.length ? s.history[0].d : "",
+    last = act.reduce((a, h) => (h.valueAt > a ? h.valueAt : a), "");
+  if (!act.length || last >= due || (first && first > due)) return "";
+  return (
+    '<button class="card go" id="mUp"><div class="row nb"><span>現在値の更新</span><span class="r warn">' +
+    (last ? "前回 " + mdStr(last) : "未更新") +
+    "</span></div></button>"
   );
 }
 // バックアップが30日以上前（未実施なら、記録開始から7日以上）のとき、ホームに出す

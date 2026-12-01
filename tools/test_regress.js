@@ -12,7 +12,7 @@ const got = vm.runInContext(`(() => {
   const run = (name, s) => {
     const g = s.goal, o = {};
     o.total = r(annualTotal(s)); o.progress = r(progress(s)); o.next = nextMilestone(s) && { n: nextMilestone(s).n, remain: r(nextMilestone(s).remain) };
-    o.forecast = forecastMonths(s); o.best = bestStock(s) && bestStock(s).id; o.yield = r(stockYield(s)); o.core = coreRatio(s); o.nisa = nisaUsed(s);
+    o.forecast = forecastMonths(s); o.yield = r(stockYield(s)); o.core = coreRatio(s); o.nisa = nisaUsed(s);
     o.climb = monthClimb(s, "2026-11"); o.plan = planInfo(s) && { x0: planInfo(s).x0, x1: planInfo(s).x1, a0: r(planInfo(s).a0) }; o.planNow = planAt(s, "2026-11") == null ? null : r(planAt(s, "2026-11"));
     o.table = milestoneTable(s).map((x) => [x.n, r(x.annual), x.done, x.reached, x.plan, x.eta]);
     o.at = ["2026-01", "2026-06", "2026-11"].map((m) => r(annualAt(s, m)));

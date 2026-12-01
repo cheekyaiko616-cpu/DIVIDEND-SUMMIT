@@ -69,6 +69,7 @@ function cleanHolding(h) {
     valueAt: /^\d{4}-\d{2}-\d{2}$/.test(o.valueAt) ? o.valueAt : "",
     benefit: nonNeg(o.benefit),
     threshold: nonNeg(o.threshold),
+    prio: [1, 3].includes(Number(o.prio)) ? Number(o.prio) : 2, // 優先度：1高・2中・3低
     nodiv: o.nodiv === true,
     months: Array.isArray(o.months)
       ? [...new Set(o.months.map(Number).filter((m) => m >= 1 && m <= 12))].sort((a, b) => a - b)

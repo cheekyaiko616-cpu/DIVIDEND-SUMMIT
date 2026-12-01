@@ -159,8 +159,14 @@ function openLog(log) {
       fSelect("lHold", "銘柄", cur, names) +
       '<div class="grid2">' +
       fNum("lAmt", "買付金額", log ? log.amount : "", "円") +
-      fNum("lSh", "買った数", log ? log.shares : "", "") +
+      fNum("lSh", "買った数", log ? log.shares : "", "株") +
       "</div>",
     acts,
   );
+  const unit = () => {
+    const x = state.holdings.find((h) => h.id === $("lHold").value);
+    document.querySelector('[data-f="lSh"] .unit').textContent = x && x.type === "index" ? "口" : "株";
+  };
+  $("lHold").addEventListener("change", unit);
+  unit();
 }

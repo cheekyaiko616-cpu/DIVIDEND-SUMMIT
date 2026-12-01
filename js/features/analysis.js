@@ -78,6 +78,11 @@ function donutSvg(items, count) {
     "件</text></svg>"
   );
 }
+// 長い名前は、幅に入る文字数で切って「…」を付ける（全角は1文字11px）
+const fitLabel = (t, w) => {
+  const n = Math.floor(w / 11);
+  return t.length <= n ? t : t.slice(0, Math.max(1, n - 1)) + "…";
+};
 function treemapSvg(items) {
   const W = 320,
     H = 260,
@@ -108,7 +113,7 @@ function treemapSvg(items) {
               '" y="' +
               (r.y + 16) +
               '" font-size="11" fill="#fff">' +
-              esc(r.label.slice(0, Math.floor(r.w / 11))) +
+              esc(fitLabel(r.label, r.w - 10)) +
               '</text><text x="' +
               (r.x + 6) +
               '" y="' +
@@ -148,23 +153,10 @@ function renderAnalysis() {
       ? '<button class="pill" id="aBen">優待：' + (s.goal.benefit ? "含む" : "除く") + "</button>"
       : "") +
     "</div></div>" +
-    segHtml("aFilter", AN.filter, [
-      ["all", "全て"],
-      ["jp", "日本"],
-      ["us", "米国"],
-      ["fund", "投信"],
-    ]) +
-    segHtml(
-      "aChart",
-      AN.chart,
-      [
-        ["pie", "円チャート"],
-        ["bar", "月別"],
-        ["tree", "ツリー"],
-        ["trend", "推移"],
-      ],
-      "subtabs",
-    );
+    '<div class="grid2">' +
+    fSelect("aFilter", "銘柄の種類", AN.filter, { all: "全て", jp: "日本株", us: "米国株", fund: "投信" }) +
+    fSelect("aChart", "グラフ", AN.chart, { pie: "円チャート", bar: "月別", tree: "ツリー", trend: "推移" }) +
+    "</div>";
   if (AN.chart === "bar") {
     const cal = monthlyOf(list, s.goal, AN.after),
       mx = Math.max(1, ...cal),
@@ -245,11 +237,11 @@ function renderAnalysis() {
               PALETTE[i % PALETTE.length] +
               '"></i>' +
               esc(it.label) +
-              '</span><span class="r">' +
+              '</span><span class="r"><span class="pc">' +
               ((it.amount / tot) * 100).toFixed(1) +
-              "% ・ " +
+              '%</span><span class="am">' +
               yen(it.amount) +
-              "</span></div>",
+              "</span></span></div>",
           )
           .join("") +
         "</div></div>"
@@ -269,9 +261,9 @@ function renderAnalysis() {
           renderAnalysis();
         };
       });
-  bindSeg("aChart", set("chart"));
+  $("aChart").onchange = () => set("chart")($("aChart").value);
   bindSeg("aMode", set("mode"));
-  bindSeg("aFilter", set("filter"));
+  $("aFilter").onchange = () => set("filter")($("aFilter").value);
   $("aBase").onclick = () => {
     AN.base = AN.base === "value" ? "cost" : "value";
     renderAnalysis();
