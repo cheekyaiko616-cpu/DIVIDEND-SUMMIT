@@ -18,19 +18,19 @@ function renderMountain() {
     nu = nisaUsed(s),
     mc = monthClimb(s, monthStr());
   el.innerHTML =
-    updateCard(s) +
-    backupCard(s) +
-    '<div class="card"><div class="sub">目標に対する割合（年間の配当 ÷ 目標）</div><div class="big">' +
+    noticeCard(s) +
+    '<div class="pager" id="mPager"><div class="pg"><div class="card"><div class="big">' +
     progress(s).toFixed(1) +
-    "%</div>" +
+    '% <span class="sub">目標に対する割合</span></div>' +
     yoyLine(s) +
     segBar(s, fp) +
     focusText(s, row) +
     benefitChip(s, "mBen") +
+    "</div></div>" +
+    (planInfo(s) ? '<div class="pg"><div class="card">' + lineChart(s, fp) + "</div></div>" : "") +
     "</div>" +
-    dueCard(s) +
+    pagerDots(planInfo(s) ? 2 : 1) +
     valueCard(s) +
-    (planInfo(s) ? '<div class="card">' + lineChart(s, fp) + "</div>" : "") +
     '<details class="more"><summary>くわしく</summary><div class="card">' +
     statRows(s) +
     (mc.yen > 0
@@ -62,7 +62,7 @@ function renderMountain() {
     (nu.growth > NISA_GROWTH_LIMIT ? ' <span class="badge w">超過</span>' : "") +
     "</span></div></div></details>";
   if ($("mBen")) $("mBen").onclick = toggleBenefit;
-  if ($("mBen")) $("mBen").onclick = toggleBenefit;
+  bindPager();
   if ($("mUp"))
     $("mUp").onclick = () => {
       document.querySelector('[data-tab="settings"]').click();

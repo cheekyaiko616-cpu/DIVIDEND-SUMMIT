@@ -1,10 +1,10 @@
 "use strict";
 // ===== 記録の画面：買付の記録 =====
 // 役割: 買付を入れると、その銘柄の保有数と取得額が増える。記録を直すと入れ直し、削除すると元に戻る
-// 依存: util.js, calc.js, storage.js, dom.js, fields.js, sheet.js
+// 依存: util.js, model.js, calc.js, storage.js, dom.js, fields.js, sheet.js
 // 公開: renderLog
 let lastHid = "";
-const LG = { range: "all", from: "", to: "" }; // 表示する期間（保存しない）。from・toは空なら制限なし
+const LG = { range: "all", from: "", to: "", acc: "all", hid: "all" }; // 表示する期間（保存しない）。from・toは空なら制限なし
 const RANGES = [
   ["3m", "3か月"],
   ["6m", "半年"],
@@ -24,36 +24,52 @@ function renderLog() {
   const s = state,
     el = $("v-log"),
     [from, to] = rangeOf();
+  const hold = (l) => s.holdings.find((y) => y.id === l.hid),
+    filt = LG.acc !== "all" || LG.hid !== "all";
   const all = s.logs
       .filter((l) => (!from || l.month >= from) && (!to || l.month <= to))
+      .filter(
+        (l) =>
+          (LG.hid === "all" || l.hid === LG.hid) &&
+          (LG.acc === "all" || (hold(l) && hold(l).account === LG.acc)),
+      )
       .sort((a, b) => b.month.localeCompare(a.month) || b.id.localeCompare(a.id)),
     logs = all.slice(0, LOG_MAX);
   const head =
       segHtml("lRange", LG.range, RANGES) +
       (LG.range === "custom"
         ? '<div class="grid2">' + fMonth("lFrom", "から", LG.from) + fMonth("lTo", "まで", LG.to) + "</div>"
-        : ""),
+        : "") +
+      '<div class="grid2">' +
+      fSelect("lAcc", "口座", LG.acc, Object.assign({ all: "全て" }, ACCOUNTS)) +
+      fSelect("lHid", "銘柄", LG.hid, {
+        all: "全て",
+        ...Object.fromEntries(s.holdings.map((h) => [h.id, h.name])),
+      }) +
+      "</div>",
     plan = s.goal.core + s.goal.sat;
   const row = (l) => {
-    const x = s.holdings.find((y) => y.id === l.hid);
+    const x = hold(l),
+      name = esc(x ? x.name : "（削除した銘柄）"),
+      qty = l.shares.toLocaleString() + (x && x.type === "index" ? "口" : "株");
     return (
       '<button class="go" data-l="' +
       esc(l.id) +
       '"><div class="row"><span>' +
-      esc(x ? x.name : "（削除した銘柄）") +
+      name +
       '<br><span class="sub">' +
-      l.shares.toLocaleString() +
-      (x && x.type === "index" ? "口" : "株") +
+      qty +
       '</span></span><span class="r">' +
       yen(l.amount) +
       "</span></div></button>"
     );
   };
   let list = "",
-    cur = "";
+    cur = null;
   logs.forEach((l, i) => {
-    if (l.month !== cur) {
-      cur = l.month;
+    const k = l.month;
+    if (k !== cur) {
+      cur = k;
       const sum = all.filter((y) => y.month === cur).reduce((a, y) => a + y.amount, 0);
       list +=
         (i ? "</div>" : "") +
@@ -61,16 +77,31 @@ function renderLog() {
         ymLabel(cur) +
         '</b><span class="r">' +
         yen(sum) +
-        (plan > 0 ? " / 積立 " + yen(plan) : "") +
+        (!filt && plan > 0 ? " / 積立 " + yen(plan) : "") +
         "</span></div>";
     }
     list += row(l);
   });
   el.innerHTML =
-    '<button class="btn top-btn" id="lAdd">＋ 買付を記録</button>' +
+    '<div class="pin"><button class="btn top-btn" id="lAdd">＋ 買付を記録</button>' +
+    (s.logs.length ? head : "") +
+    '</div><div class="body">' +
     (s.logs.length
-      ? head + (logs.length ? list + "</div>" : '<p class="empty">この期間に記録がありません</p>')
-      : '<p class="empty">記録がありません</p>');
+      ? logs.length
+        ? list + "</div>"
+        : '<p class="empty">この期間に記録がありません</p>'
+      : '<p class="empty">記録がありません</p>') +
+    "</div>";
+  [
+    ["lAcc", "acc"],
+    ["lHid", "hid"],
+  ].forEach((x) => {
+    $(x[0]) &&
+      ($(x[0]).onchange = () => {
+        LG[x[1]] = $(x[0]).value;
+        renderLog();
+      });
+  });
   bindSeg("lRange", (v) => {
     LG.range = v;
     if (v === "custom" && !LG.from && !LG.to) {

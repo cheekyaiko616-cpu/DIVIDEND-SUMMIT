@@ -121,22 +121,42 @@
     });
     ["mountain", "holdings", "analysis", "log", "settings"].forEach((t) => { go(t); chk2(t); }); go("mountain");
     ok("文字の位置：同じカードの右寄せの数字は右端がそろう（" + bad2.slice(0, 4).join(" / ") + "）", bad2.length === 0); }
-  { go("holdings"); q('#hSort [data-v="div"]').click(); ok("銘柄：配当額順は右に年間配当", /円\/年/.test(q("#v-holdings .card .r").textContent));
-    q('#hSort [data-v="yield"]').click(); ok("銘柄：利回り順は右に利回り%", /%$/.test(q("#v-holdings .card .r").firstChild.textContent.trim()));
-    q('#hSort [data-v="added"]').click(); go("mountain"); }
+  { go("holdings"); pick("hSort", "div"); ok("銘柄：配当額順は右に年間配当", /円\/年/.test(q("#v-holdings .card .r").textContent));
+    pick("hSort", "yield"); ok("銘柄：利回り順は右に利回り%", /%$/.test(q("#v-holdings .card .r").firstChild.textContent.trim()));
+    pick("hSort", "added"); go("mountain"); }
+  { const bad3 = [];   // カードの中の文字は、上・下・左の余白がほぼ同じ（中心にそろう）
+    const gaps = (c) => { const r = c.getBoundingClientRect(), w = document.createTreeWalker(c, NodeFilter.SHOW_TEXT); let t = 1e9, b = -1e9, l = 1e9, n;
+      while ((n = w.nextNode())) { if (!n.textContent.trim() || n.parentElement.closest("[hidden]")) continue; const g = document.createRange(); g.selectNodeContents(n); [...g.getClientRects()].forEach((x) => { if (x.width < 1) return; t = Math.min(t, x.top); b = Math.max(b, x.bottom); l = Math.min(l, x.left); }); }
+      return t > 1e8 ? null : { top: t - r.top, bot: r.bottom - b, left: l - r.left }; };
+    ["mountain", "holdings", "analysis", "log", "settings"].forEach((t) => { go(t); document.querySelectorAll("#v-" + t + " > .card").forEach((c) => { const g = c.querySelector("svg, canvas, .seg") ? null : gaps(c); if (!g || c.getBoundingClientRect().width < 1) return;
+      if (Math.abs(g.top - g.bot) > 4 || Math.abs(g.top - g.left) > 5 || Math.abs(g.bot - g.left) > 5) bad3.push(t + ":" + c.textContent.trim().slice(0, 8) + " 上" + g.top.toFixed(0) + "/下" + g.bot.toFixed(0) + "/左" + g.left.toFixed(0)); }); });
+    go("mountain"); ok("余白：カード内の文字の上・下・左の余白がそろう（" + bad3.slice(0, 6).join(" ; ") + "）", bad3.length === 0); }
+  { const mx = [], pk2 = (k, v) => { $(k).value = v; $(k).dispatchEvent(new Event("change")); };   // 分析：どのグラフでも、スマホ1画面（約640px）に収まる
+    go("analysis"); [["pie", "name"], ["pie", "sector"], ["tree", "name"], ["bar", ""], ["trend", ""]].forEach((c) => { pk2("aChart", c[0]); if (c[1]) q('#aMode [data-v="' + c[1] + '"]').click(); mx.push(c[0] + ":" + Math.round($("v-analysis").getBoundingClientRect().height)); });
+    ok("分析：どのグラフも1画面に収まる（" + mx.join(" ") + "）", mx.every((x) => Number(x.split(":")[1]) <= 570)); pk2("aChart", "pie"); go("mountain"); }
+  { go("holdings"); const m = q("main"); ok("銘柄：上のボタンは固定で、一覧だけスクロールする", getComputedStyle(m).overflowY === "hidden" && getComputedStyle(q("#v-holdings .body")).overflowY === "auto");
+    go("log"); ok("記録：上のボタンは固定で、一覧だけスクロールする", getComputedStyle(m).overflowY === "hidden" && getComputedStyle(q("#v-log .body")).overflowY === "auto"); go("mountain"); }
+  { go("mountain"); ok("ホーム：割合とグラフは横スライドで切り替わる（2枚・点2つ）", qa("#mPager .pg").length === (planInfo(state) ? 2 : 1) && qa("#mDots button").length === (planInfo(state) ? 2 : 0) && getComputedStyle($("mPager")).scrollSnapType.includes("x"));
+    ok("ホーム：スライドの1枚目は目標に対する割合、2枚目はグラフ", /目標に対する割合/.test(qa("#mPager .pg")[0].textContent) && !planInfo(state) || !!qa("#mPager .pg")[1].querySelector("svg"));
+    go("holdings"); pick("hAcc", "nisa_growth"); const accs = qa("#v-holdings [data-h]").map((el) => state.holdings.find((h) => h.id === el.dataset.h).account);
+    ok("銘柄：口座で絞り込める", accs.length > 0 && accs.every((x) => x === "nisa_growth"), accs.join()); pick("hAcc", "all"); ok("銘柄：口座を全てに戻せる", qa("#v-holdings [data-h]").length > accs.length);
+    go("mountain"); }
+  { go("mountain"); state.holdings.forEach((h) => { h.valueAt = ""; }); renderMountain(); const hh = Math.round($("v-mountain").getBoundingClientRect().height);   // 知らせが出ている最悪の状態でも、「くわしく」まで1画面（約600px）
+    ok("ホーム：「くわしく」まで1画面に収まる（高さ " + hh + "px）", hh <= 600 && !!q("#v-mountain details.more summary")); state.holdings.forEach((h) => { h.valueAt = todayStr(); }); renderMountain(); }
   { go("mountain"); ok("ホーム評価額：個別株と投信の切替がある", !!$("vKind") && $("vKind").querySelectorAll("button").length === 3);
     const sum = (f) => state.holdings.filter((h) => h.shares > 0 && f(h)).reduce((a, h) => a + holdingValue(h), 0), yenT = (n) => n.toLocaleString("ja-JP") + "円";
     q('#vKind [data-v="stock"]').click(); ok("ホーム評価額：個別株だけの評価額になる", text("#v-mountain").includes(yenT(sum((h) => h.type === "stock"))) && q('#vKind [data-v="stock"]').classList.contains("on"));
     q('#vKind [data-v="index"]').click(); ok("ホーム評価額：投信だけの評価額になる", text("#v-mountain").includes(yenT(sum((h) => h.type === "index"))));
     q('#vKind [data-v="all"]').click(); ok("ホーム評価額：全体に戻る", text("#v-mountain").includes(yenT(sum(() => true)))); }
-  { const d0 = state.history.length ? state.history[0].d : null, b0 = state.backupAt;
+  { const d0 = state.history.length ? state.history[0].d : null, b0 = state.backupAt, v0 = state.holdings.map((h) => h.valueAt);
+    state.holdings.forEach((h) => { h.valueAt = todayStr(); });   // 更新のお知らせを先に出さないため
     if (d0) state.history[0].d = "2020-01-01";
     state.backupAt = ""; renderSettings(); ok("設定：バックアップ未実施と表示", /未実施/.test(text("#v-settings")));
     renderMountain(); ok("ホーム：バックアップが未実施で記録開始から7日以上なら知らせる", !!q("#mBk") && /未実施/.test(q("#mBk").textContent));
     state.backupAt = todayStr(); renderMountain(); ok("ホーム：バックアップが新しければ知らせない", !q("#mBk"));
     state.backupAt = "2020-01-01"; renderMountain(); ok("ホーム：30日より古ければ日数で知らせる", !!q("#mBk") && /日前/.test(q("#mBk").textContent));
     q("#mBk").click(); ok("ホーム：知らせを押すと設定の画面へ", $("v-settings").classList.contains("on") || !$("v-settings").hidden);
-    state.backupAt = b0 || ""; if (d0) state.history[0].d = d0; go("settings"); }
+    state.backupAt = b0 || ""; if (d0) state.history[0].d = d0; state.holdings.forEach((h, i) => { h.valueAt = v0[i]; }); go("settings"); }
   { go("mountain"); ok("ホーム：「この銘柄なら、あと約N株」の行はない", !/なら、あと約/.test(text("#v-mountain")));
     const d0 = state.history.length ? state.history[0].d : null, v0 = state.holdings.map((h) => h.valueAt);
     if (d0) state.history[0].d = "2020-01-01";
@@ -149,8 +169,8 @@
     state.holdings.forEach((h, i) => { h.valueAt = v0[i]; }); if (d0) state.history[0].d = d0; go("settings"); }
   { go("holdings"); const h0 = state.holdings[0]; qa("[data-h]")[0].click(); ok("優先度：銘柄の入力に「優先度」がある（既定は中）", !!$("hPrio") && $("hPrio").value === "2");
     pick("hPrio", "1"); act(0); ok("優先度：高にすると保存され、一覧に「優先 高」が出る", state.holdings.find((h) => h.id === h0.id).prio === 1 && /優先 高/.test(text("#v-holdings")) && stored().holdings.find((h) => h.id === h0.id).prio === 1);
-    go("holdings"); q('#hSort [data-v="prio"]').click(); ok("優先度：優先度の順に並べ替えられる（高が先頭）", qa("[data-h]")[0].textContent.includes(h0.name), qa("[data-h]")[0].textContent.slice(0, 20));
-    q('#hSort [data-v="added"]').click(); state.holdings.forEach((h) => { h.prio = 2; }); save(); ok("優先度：中は印が出ない", !/優先 /.test(text("#v-holdings"))); go("holdings"); }
+    go("holdings"); pick("hSort", "prio"); ok("優先度：優先度の順に並べ替えられる（高が先頭）", qa("[data-h]")[0].textContent.includes(h0.name), qa("[data-h]")[0].textContent.slice(0, 20));
+    pick("hSort", "added"); state.holdings.forEach((h) => { h.prio = 2; }); save(); ok("優先度：中は印が出ない", !/優先 /.test(text("#v-holdings"))); go("holdings"); }
   { go("mountain"); const h0 = state.holdings[0], b0 = [h0.benefit, h0.threshold], g0 = state.goal.benefit; h0.benefit = 5000; h0.threshold = 0; state.goal.benefit = false; save();
     const a0 = annualTotal(state); ok("優待：優待を入れた銘柄があると、ホームに切替ボタンが出る（除く）", !!q("#mBen") && /優待：除く/.test(q("#mBen").textContent));
     q("#mBen").click(); ok("優待：1回押すと含めた数字になり、保存される", state.goal.benefit === true && Math.abs(annualTotal(state) - a0 - benefitTotal(state)) < 1 && stored().goal.benefit === true && /優待：含む/.test(q("#mBen").textContent));
@@ -159,7 +179,7 @@
     h0.benefit = b0[0]; h0.threshold = b0[1]; state.goal.benefit = g0; save(); }
   { go("holdings"); const h0 = state.holdings[0], a0 = annualTotal(state); qa("[data-h]")[0].click(); q("details.more").open = true; ok("配当除外：銘柄の入力に「配当の計算」がある", !!$("hNoDiv") && $("hNoDiv").value === "0");
     $("hNoDiv").value = "1"; act(0); ok("配当除外：入れないにすると保存され、年間配当から外れる", state.holdings.some((h) => h.nodiv) && annualTotal(state) < a0);
-    go("holdings"); ok("配当除外：一覧に「配当除外」が出る", /配当除外/.test(text("#v-holdings")) && /配当の計算に入れない/.test(text("#v-holdings")));
+    go("holdings"); ok("配当除外：一覧に「配当除外」が出る", /配当除外/.test(text("#v-holdings")));
     go("analysis"); ok("配当除外：分析の件数から外れる", filterList(state, "all").length === state.holdings.filter((h) => h.shares > 0).length - 1);
     state.holdings.forEach((h) => { h.nodiv = false; }); save(); ok("配当除外：戻すと元の年間配当に戻る", Math.abs(annualTotal(state) - a0) < 1); go("holdings"); }
   { go("holdings"); addHolding({ name: "単価テスト", shares: "10", avg: "100", dps: "5" }); const H = state.holdings[state.holdings.length - 1];
@@ -217,6 +237,10 @@
     ok("記録の期間：期間を変えてもデータは変わらない", snapL() === before);
     const ov = $("main").scrollWidth <= $("main").clientWidth + 1; ok("記録の期間：指定の入力欄も横にはみ出さない", ov);
     q('#lRange [data-v="all"]').click(); ok("記録の期間：すべてに戻せる", cnt() === keep.length + 3);
+    go("log"); const h1 = state.holdings.find((h) => state.logs.some((l) => l.hid === h.id)); pick("lHid", h1.id);
+    ok("記録：銘柄で絞り込める", qa("#v-log [data-l]").length === state.logs.filter((l) => l.hid === h1.id).length && qa("#v-log [data-l]").length > 0);
+    pick("lHid", "all"); pick("lAcc", h1.account); ok("記録：口座で絞り込める", qa("#v-log [data-l]").length === state.logs.filter((l) => (state.holdings.find((h) => h.id === l.hid) || {}).account === h1.account).length);
+    pick("lAcc", "all"); ok("記録：全てに戻せる", qa("#v-log [data-l]").length === state.logs.length);
     state.logs = keep; save(); LG.range = "all"; LG.from = ""; LG.to = ""; renderLog();
   }
 
@@ -233,9 +257,9 @@
   // ===== 6b. 配当の月・カレンダー・並べ替え・売却済み・増減ボタン・評価額の古さ =====
   { const m0 = thisMon(), nx = m0 % 12 + 1, A = state.holdings[0], B = state.holdings[1], keep = [A.months.slice(), B.months.slice()];
     A.months = [m0, nx]; B.months = [nx]; save();
-    go("mountain"); ok("山：今月・来月の配当カードが出る", /今月（月末に受取）/.test(text("#v-mountain")) && /来月/.test(text("#v-mountain")));
-    ok("山：今月の金額は1回分（NISAの年2万円÷2回＝1万円）", /10,000円/.test(text("#v-mountain")) && /架空A/.test(text("#v-mountain")));
-    A.months = []; B.months = []; save(); go("mountain"); ok("山：今月も来月も配当がなければカードを出さない", !/今月（月末に受取）/.test(text("#v-mountain")));
+    go("mountain"); ok("山：配当の受取予定はホームに出さない（分析で見る）", !/今月（月末に受取）/.test(text("#v-mountain")));
+    AN.chart = "bar"; AN.month = m0; go("analysis"); ok("分析：今月の金額は1回分（NISAの年2万円÷2回＝1万円）", /10,000円/.test(text("#v-analysis")));
+    go("mountain"); ok("お知らせは1行だけ", document.querySelectorAll("#v-mountain > .card.go").length <= 1);
     A.months = [m0, nx]; B.months = [nx]; save();
     go("analysis"); AN.chart = "bar"; AN.month = 0; renderAnalysis();
     ok("カレンダー：12か月の棒が押せる", qa("#aCal .bc").length === 12);
@@ -247,10 +271,10 @@
     AN.chart = "pie"; AN.month = 0; A.months = keep[0]; B.months = keep[1]; save();
     // 並べ替え
     go("holdings"); const top = () => q("[data-h] .row span").textContent, byDiv = state.holdings.slice().sort((a, b) => netDividend(b, state.goal) - netDividend(a, state.goal))[0].name;
-    q('#hSort [data-v="div"]').click(); ok("並べ替え：配当額の多い順", top().startsWith(byDiv), top());
+    pick("hSort", "div"); ok("並べ替え：配当額の多い順", top().startsWith(byDiv), top());
     const byYield = state.holdings.filter((h) => h.shares > 0).slice().sort((a, b) => (holdingValue(b) ? netDividend(b, state.goal) / holdingValue(b) : 0) - (holdingValue(a) ? netDividend(a, state.goal) / holdingValue(a) : 0))[0].name;
-    q('#hSort [data-v="yield"]').click(); ok("並べ替え：利回りの高い順", top().startsWith(byYield), top());
-    q('#hSort [data-v="added"]').click(); ok("並べ替え：登録順に戻る", top().startsWith("架空A"), top());
+    pick("hSort", "yield"); ok("並べ替え：利回りの高い順", top().startsWith(byYield), top());
+    pick("hSort", "added"); ok("並べ替え：登録順に戻る", top().startsWith("架空A"), top());
     // 数の増減ボタン
     qa("[data-h]")[0].click(); ok("増減：株は ±1・±100 のボタン", qa("#hAdj [data-d]").map((b) => b.dataset.d).join() === "-100,-1,1,100");
     q('#hAdj [data-d="100"]').click(); ok("増減：+100で保有数が増える", $("hShares").value === "300", $("hShares").value);
@@ -287,9 +311,9 @@
     go("mountain"); ok("山：評価額（更新日）・前回比・損益が出る", /評価額/.test(text("#v-mountain")) && /前回（1\/1）比/.test(text("#v-mountain")) && /\+5,000円/.test(text("#v-mountain")) && /評価損益/.test(text("#v-mountain")) && /更新）/.test(text("#v-mountain")));
     ok("山：増えたときは色が「増える」になる", !!q("#v-mountain .r.up"));
     go("holdings"); const rowA = qa("[data-h]").find((b) => /架空A/.test(b.textContent));
-    ok("銘柄：評価額・前回比（+5,000円）・損益が出る", /前回比 \+5,000円/.test(rowA.textContent) && /損益/.test(rowA.textContent), rowA.textContent.replace(/\s+/g, " ").slice(0, 80));
+    ok("銘柄：評価額・損益（+5,000円）が出る", /損益 \+5,000円/.test(rowA.textContent), rowA.textContent.replace(/\s+/g, " ").slice(0, 80));
     ok("銘柄：増えた銘柄は up、変わらない銘柄は色なし", !!rowA.querySelector(".r .up") && !qa("[data-h]").find((b) => /架空B/.test(b.textContent)).querySelector(".r .up, .r .dn"));
-    A.price = ((v0 - 3000) / A.shares) * unitOf(A); syncTotals(A); save(); go("holdings"); ok("銘柄：減ったときは −と dn の色", /前回比 −3,000円/.test(text("#v-holdings")) && !!q("#v-holdings .r .dn"), text("#v-holdings").slice(0, 80));
+    A.price = ((v0 - 3000) / A.shares) * unitOf(A); syncTotals(A); save(); go("holdings"); ok("銘柄：減ったときは −と dn の色", /損益 −3,000円/.test(text("#v-holdings")) && !!q("#v-holdings .r .dn"), text("#v-holdings").slice(0, 80));
     go("analysis"); AN.chart = "trend"; AN.filter = "all"; renderAnalysis();
     ok("推移：折れ線（評価額・取得額）と増減が出る", !!q("#v-analysis svg.lc polyline.act") && !!q("#v-analysis svg.lc polyline.cost") && /取得額/.test(text("#v-analysis")) && /値動きの損益/.test(text("#v-analysis")));
     ok("分析：銘柄の種類とグラフは、1行に並ぶ選択欄（iPhoneではドラムロール）", $("aFilter").tagName === "SELECT" && $("aChart").tagName === "SELECT" && Math.abs($("aFilter").getBoundingClientRect().top - $("aChart").getBoundingClientRect().top) < 2 && qa("#v-analysis .subtabs").length === 0);

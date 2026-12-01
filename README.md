@@ -1,6 +1,6 @@
 # Divsummit
 
-月の手取り配当の目標を「山登り」の形で追うスマホ用アプリ。1ファイルのHTMLで動き、通信なし。データは端末内（localStorage `mountain-v1`）。
+月の手取り配当の目標への進み具合を追うスマホ用アプリ。1ファイルのHTMLで動き、通信なし。データは端末内（localStorage `mountain-v1`）。
 
 ## 構成
 - `index.html` 入口（部品の読み込み順：core → ui → features → main）

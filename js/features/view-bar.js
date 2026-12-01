@@ -67,7 +67,7 @@ function lineChart(s, fp) {
     flv = (t * fp) / 100;
   const cn = Math.min(Math.max(now, p.x0), p.x1), // 横軸は設定した期間（開始〜期限）だけ。今がその外なら端に置く
     W = 320,
-    H = 210,
+    H = 170,
     L = 26,
     R = 8,
     T = 12,

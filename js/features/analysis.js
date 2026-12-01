@@ -83,9 +83,17 @@ const fitLabel = (t, w) => {
   const n = Math.floor(w / 11);
   return t.length <= n ? t : t.slice(0, Math.max(1, n - 1)) + "…";
 };
+// 凡例は上位5件だけ。残りは「その他」にまとめる（1画面に収めるため）
+function legendItems(items) {
+  if (items.length <= 6) return items;
+  const rest = items.slice(5);
+  return items
+    .slice(0, 5)
+    .concat({ label: "その他 " + rest.length + "件", amount: rest.reduce((a, b) => a + b.amount, 0) });
+}
 function treemapSvg(items) {
   const W = 320,
-    H = 260,
+    H = 120,
     tot = items.reduce((a, b) => a + b.amount, 0);
   return (
     '<svg class="tm" viewBox="0 0 ' +
@@ -138,9 +146,9 @@ function renderAnalysis() {
     sm = summary(list, s.goal, AN.base, AN.after),
     baseName = AN.base === "value" ? "評価額" : "取得額";
   let h =
-    '<div class="hero"><div class="t">年間配当金額</div><div class="n num">' +
+    '<div class="hero"><div class="n num">' +
     yen(sm.annual) +
-    '</div><div class="t">月平均 ' +
+    '</div><div class="t">年間の配当 ・ 月平均 ' +
     yen(sm.month) +
     '</div><div class="pills"><span class="pill on">年利 ' +
     sm.yieldPct.toFixed(2) +
@@ -195,7 +203,7 @@ function renderAnalysis() {
       yen(left) +
       "</b></div></div>" +
       "</div>" +
-      '<div class="card"><div class="row nb"><b>' +
+      '<div class="card dense"><div class="row nb"><b>' +
       sel +
       "月の配当（" +
       stLabel[st(sel)] +
@@ -203,7 +211,13 @@ function renderAnalysis() {
       yen(cal[sel - 1]) +
       "</span></div>" +
       (due.length
-        ? due
+        ? (due.length > 4
+            ? due.slice(0, 3).concat({
+                h: { name: "ほか " + (due.length - 3) + "件" },
+                amt: due.slice(3).reduce((a, d) => a + d.amt, 0),
+              })
+            : due
+          )
             .map(
               (d) =>
                 '<div class="row"><span>' +
@@ -230,7 +244,7 @@ function renderAnalysis() {
       ? '<div class="card">' +
         (AN.chart === "pie" ? donutSvg(items, list.length) : treemapSvg(items)) +
         '<div class="leg">' +
-        items
+        legendItems(items)
           .map(
             (it, i) =>
               '<div class="row"><span><i class="dot" style="background:' +

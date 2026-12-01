@@ -1,10 +1,10 @@
 "use strict";
-// ===== ホームのカード：評価額・バックアップの知らせ・今月と来月の配当・年間の数字 =====
+// ===== ホームのカード：評価額・お知らせ（更新・バックアップ）・年間の数字 =====
 // 役割: ホームに並べる小さなカードと行の部品。数字を出すだけで、状態は変えない
-// 依存: util.js, calc.js, plan.js, history.js, storage.js, fields.js
-// 公開: HV, valueCard, backupCard, updateCard, dueCard, barRow, statRows, paceText, yoyLine, benefitChip, toggleBenefit
+// 依存: util.js, calc.js, plan.js, history.js, storage.js, dom.js, fields.js
+// 公開: HV, pagerDots, bindPager, valueCard, noticeCard, barRow, statRows, paceText, yoyLine, benefitChip, toggleBenefit
 // 評価額・前回比・評価損益。個別株と投信を分けて見られる（両方あるときだけ切替を出す。保存しない）
-const HV = { kind: "all" };
+const HV = { kind: "all", page: 0 }; // 切替の状態（保存しない）。page は目標の割合(0)／グラフ(1)
 const VKINDS = [
   ["all", "全体"],
   ["stock", "個別株"],
@@ -25,7 +25,7 @@ function valueCard(s) {
   const r = (l, x, cls) =>
     '<div class="row"><span>' + l + '</span><span class="r ' + (cls || "") + '">' + x + "</span></div>";
   return (
-    '<div class="card">' +
+    '<div class="card dense">' +
     (both ? segHtml("vKind", kind, VKINDS) : "") +
     r("評価額" + (last ? "（" + mdStr(last) + "更新）" : ""), yen(v)) +
     (p
@@ -39,61 +39,59 @@ function valueCard(s) {
     "</div>"
   );
 }
-// 毎月15日になっても現在値が更新されていないとき、ホームに出す（記録開始がその15日より後なら出さない）。押すと取り込みへ
-function updateCard(s) {
+// 上のお知らせは1行だけ。現在値の更新（毎月15日）を先に、済んでいればバックアップ（30日以上前、未実施なら記録開始から7日以上）。押すと取り込み／設定へ
+function noticeCard(s) {
   const act = s.holdings.filter((h) => h.shares > 0),
     due = updateDay(todayStr()),
     first = s.history.length ? s.history[0].d : "",
     last = act.reduce((a, h) => (h.valueAt > a ? h.valueAt : a), "");
-  if (!act.length || last >= due || (first && first > due)) return "";
-  return (
-    '<button class="card go" id="mUp"><div class="row nb"><span>現在値の更新</span><span class="r warn">' +
-    (last ? "前回 " + mdStr(last) : "未更新") +
-    "</span></div></button>"
-  );
+  const row = (id, label, val) =>
+    '<button class="card go" id="' +
+    id +
+    '"><div class="row nb"><span>' +
+    label +
+    '</span><span class="r warn">' +
+    val +
+    "</span></div></button>";
+  if (act.length && last < due && !(first && first > due))
+    return row("mUp", "現在値の更新", last ? "前回 " + mdStr(last) : "未更新");
+  if (s.backupAt ? daysSince(s.backupAt) >= 30 : daysSince(first) >= 7)
+    return row("mBk", "バックアップ", s.backupAt ? daysSince(s.backupAt) + "日前" : "未実施");
+  return "";
 }
-// バックアップが30日以上前（未実施なら、記録開始から7日以上）のとき、ホームに出す
-function backupCard(s) {
-  const first = s.history.length ? s.history[0].d : "";
-  if (s.backupAt ? daysSince(s.backupAt) < 30 : daysSince(first) < 7) return "";
-  return (
-    '<button class="card go" id="mBk"><div class="row nb"><span>バックアップ</span><span class="r warn">' +
-    (s.backupAt ? daysSince(s.backupAt) + "日前" : "未実施") +
-    "</span></div></button>"
-  );
+// 横にスライドして切り替える（割合／グラフ）。点を押しても切り替わる。スクロールの通知だけで動く（常駐処理なし）
+function pagerDots(n) {
+  return n > 1
+    ? '<div class="dots" id="mDots">' +
+        Array.from(
+          { length: n },
+          (_, i) =>
+            '<button data-p="' +
+            i +
+            '" aria-label="' +
+            (i ? "グラフ" : "目標に対する割合") +
+            '"' +
+            (i === HV.page ? ' class="on"' : "") +
+            "></button>",
+        ).join("") +
+        "</div>"
+    : "";
 }
-// 今月と来月に配当が入る銘柄。受け取りは、その月の月末とみなす
-function dueCard(s) {
-  const m = thisMon(),
-    months = [
-      ["今月（月末に受取）", m],
-      ["来月", (m % 12) + 1],
-    ],
-    lists = months.map((x) => dueOf(s.holdings, s.goal, x[1]));
-  if (!lists.some((l) => l.length)) return "";
-  return (
-    '<div class="card">' +
-    months
-      .map((x, i) => {
-        const l = lists[i],
-          names =
-            l
-              .slice(0, 3)
-              .map((d) => esc(d.h.name))
-              .join("、") + (l.length > 3 ? " ほか" + (l.length - 3) + "件" : "");
-        return (
-          '<div class="row"><span>' +
-          x[0] +
-          '<br><span class="sub">' +
-          (l.length ? names : "なし") +
-          '</span></span><span class="r">' +
-          yen(l.reduce((a, d) => a + d.amt, 0)) +
-          "</span></div>"
-        );
-      })
-      .join("") +
-    "</div>"
-  );
+function bindPager() {
+  const pg = $("mPager"),
+    dots = $("mDots");
+  if (!pg || !dots) return;
+  pg.scrollLeft = HV.page * pg.clientWidth;
+  pg.onscroll = () => {
+    const i = Math.round(pg.scrollLeft / pg.clientWidth);
+    if (i !== HV.page) {
+      HV.page = i;
+      dots.querySelectorAll("button").forEach((b, k) => b.classList.toggle("on", k === i));
+    }
+  };
+  dots.querySelectorAll("button").forEach((b) => {
+    b.onclick = () => pg.scrollTo({ left: Number(b.dataset.p) * pg.clientWidth, behavior: "smooth" });
+  });
 }
 function barRow(label, v, tgt, pct) {
   return (

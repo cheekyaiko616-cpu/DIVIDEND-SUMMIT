@@ -1,17 +1,18 @@
 "use strict";
 // ===== 銘柄の画面：一覧・登録・直す・消す =====
 // 役割: 保有銘柄の一覧と、登録・修正の全画面（くわしい項目は折りたたむ）
-// 依存: util.js, model.js, calc.js, history.js, storage.js, dom.js, fields.js, sheet.js, dividend-entry.js
+// 依存: util.js, model.js, calc.js, storage.js, dom.js, fields.js, sheet.js, dividend-entry.js
 // 公開: renderHoldings, openHolding
 let editingH = null;
-const HS = { sort: "added" }; // 並び順（保存しない）
-const SORTS = [
-  ["added", "登録順"],
-  ["div", "配当額"],
-  ["yield", "利回り"],
-  ["sector", "セクター"],
-  ["prio", "優先度"],
-];
+const HS = { sort: "added", acc: "all" }; // 並び順（保存しない）
+const SORTS = {
+  added: "登録順",
+  account: "口座",
+  div: "配当額",
+  yield: "利回り",
+  sector: "セクター",
+  prio: "優先度",
+};
 function sortList(list) {
   const g = state.goal,
     yld = (h) => (holdingValue(h) > 0 ? netDividend(h, g) / holdingValue(h) : 0),
@@ -27,7 +28,7 @@ function sortList(list) {
     );
   return a;
 }
-function holdingRow(x, cmp) {
+function holdingRow(x) {
   const ben =
     x.threshold > 0
       ? x.shares >= x.threshold
@@ -51,7 +52,6 @@ function holdingRow(x, cmp) {
       " ・ 売却済み</span></span></div></button>"
     );
   const v = holdingValue(x),
-    c = cmp && cmp.items[x.id],
     pl = x.value > 0 ? x.value - x.cost : null,
     dv = netDividend(x, state.goal),
     main =
@@ -73,58 +73,64 @@ function holdingRow(x, cmp) {
     x.shares.toLocaleString() +
     (x.type === "index" ? "口" : "株") +
     (x.type === "stock" && !x.dps && !x.nodiv ? " ・ 配当未入力" : "") +
-    '</span><br><span class="sub">' +
-    (HS.sort === "div" || HS.sort === "yield"
-      ? "評価額 " + yen(v)
-      : x.nodiv
-        ? "配当の計算に入れない"
-        : "配当 " + yen(dv) + "/年") +
     '</span></span><span class="r">' +
     main +
     '<br><span class="sub ' +
-    (c ? dcls(c.dv) : "") +
-    '">' +
-    (c ? "前回比 " + sgn(c.dv) : "&nbsp;") +
-    '</span><br><span class="sub ' +
     (pl === null ? "" : dcls(pl)) +
     '">' +
-    (pl === null ? "評価額は取得額で計算" : "損益 " + sgn(pl)) +
+    (pl === null ? "&nbsp;" : "損益 " + sgn(pl)) +
     "</span></span></div></button>"
   );
 }
 function renderHoldings() {
   const el = $("v-holdings");
-  const cmp = compare(state),
-    act = state.holdings.filter((h) => h.shares > 0),
-    sold = state.holdings.filter((h) => h.shares <= 0);
+  const inAcc = (h) => HS.acc === "all" || h.account === HS.acc,
+    act = state.holdings.filter((h) => h.shares > 0 && inAcc(h)),
+    sold = state.holdings.filter((h) => h.shares <= 0 && inAcc(h));
   el.innerHTML =
-    '<button class="btn top-btn" id="hAdd">＋ 銘柄を登録</button>' +
+    '<div class="pin"><button class="btn top-btn" id="hAdd">＋ 銘柄を登録</button>' +
     (pendingDividend(state).length
       ? '<button class="card go" id="hDiv"><div class="row nb"><span>配当が未入力</span><span class="r warn">' +
         pendingDividend(state).length +
         "件</span></div></button>"
       : "") +
+    (state.holdings.length > 1
+      ? '<div class="grid2">' +
+        fSelect("hAcc", "口座", HS.acc, Object.assign({ all: "全て" }, ACCOUNTS)) +
+        fSelect("hSort", "並び順", HS.sort, SORTS) +
+        "</div>"
+      : "") +
+    '</div><div class="body">' +
     (state.holdings.length
-      ? (act.length > 1 ? segHtml("hSort", HS.sort, SORTS) : "") +
-        (act.length
+      ? (act.length
           ? '<div class="card">' +
             sortList(act)
-              .map((x) => holdingRow(x, cmp))
+              .map((x) => holdingRow(x))
               .join("") +
             "</div>"
           : "") +
         (sold.length
           ? '<p class="sub sec">売却済み</p><div class="card">' +
-            sold.map((x) => holdingRow(x, cmp)).join("") +
+            sold.map((x) => holdingRow(x)).join("") +
             "</div>"
           : "")
-      : '<p class="empty">銘柄がありません</p>');
+      : '<p class="empty">銘柄がありません</p>') +
+    (state.holdings.length && !act.length && !sold.length
+      ? '<p class="empty">該当する銘柄がありません</p>'
+      : "") +
+    "</div>";
   $("hAdd").onclick = () => openHolding(null);
   if ($("hDiv")) $("hDiv").onclick = openDividendEntry;
-  bindSeg("hSort", (v) => {
-    HS.sort = v;
-    renderHoldings();
-  });
+  if ($("hAcc"))
+    $("hAcc").onchange = () => {
+      HS.acc = $("hAcc").value;
+      renderHoldings();
+    };
+  if ($("hSort"))
+    $("hSort").onchange = () => {
+      HS.sort = $("hSort").value;
+      renderHoldings();
+    };
   el.querySelectorAll("[data-h]").forEach((b) => {
     b.onclick = () => openHolding(state.holdings.find((x) => x.id === b.dataset.h));
   });
