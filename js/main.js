@@ -3,7 +3,7 @@
 // 役割: タブの切り替え・保存後の再描画・起動
 // 依存: すべて
 // 公開: なし
-const ORDER = ["mountain", "holdings", "analysis", "log", "settings"];
+const ORDER = ["mountain", "analysis", "holdings", "settings"]; // 下のタブの並び。記録は設定から開く
 const RENDER = {
   mountain: renderMountain,
   holdings: renderHoldings,
@@ -18,13 +18,15 @@ function showTab(t) {
   document.querySelectorAll(".view").forEach((v) => {
     v.hidden = v.id !== "v-" + t;
   });
-  document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === t));
+  document.querySelectorAll("#tabs [data-tab]").forEach((b) => b.classList.toggle("on", b.dataset.tab === t));
   renderAll();
   $("main").scrollTop = 0;
 }
-document.querySelectorAll("#tabs button").forEach((b) => {
+document.querySelectorAll("#tabs [data-tab]").forEach((b) => {
   b.onclick = () => showTab(b.dataset.tab);
 });
+$("navAdd").onclick = () => openLog();
+document.addEventListener("go-tab", (e) => showTab(e.detail));
 document.addEventListener("gesturestart", (e) => e.preventDefault(), { passive: false }); // iPhoneのピンチ拡大を止める
 hooks.onSaved = renderAll;
 hooks.onError = () => toast("保存できませんでした");

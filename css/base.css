@@ -34,9 +34,14 @@ button { cursor: pointer; }
 .col { max-width: 520px; margin: 0 auto; width: 100%; }
 header { flex-shrink: 0; background: var(--band); color: var(--accent); border-bottom: 1px solid var(--border); padding: calc(env(safe-area-inset-top, 0px) + 8px) max(16px, env(safe-area-inset-left, 0px)) 8px max(16px, env(safe-area-inset-right, 0px)); }
 header .app { font-size: var(--fs-xl); font-weight: var(--fw-bold); letter-spacing: .02em; line-height: 1.3; }
-main { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 12px max(12px, env(safe-area-inset-left, 0px)) 20px max(12px, env(safe-area-inset-right, 0px)); }
-.tabs { flex-shrink: 0; display: flex; background: var(--surface); border-top: 1px solid var(--border); padding-bottom: env(safe-area-inset-bottom, 0px); }
-.tabs button { flex: 1; min-height: 56px; border: 0; background: none; font-size: var(--fs-m); color: var(--muted); }
+main { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 8px max(12px, env(safe-area-inset-left, 0px)) 8px max(12px, env(safe-area-inset-right, 0px)); }
+.tabs { position: relative; flex-shrink: 0; display: grid; grid-template-columns: repeat(5, 1fr); padding-bottom: env(safe-area-inset-bottom, 0px); }
+.tabs::before { content: ""; position: absolute; inset: 0; background: var(--surface); border-top: 1px solid var(--border);   /* 真ん中だけ丸く窪ませる */
+  -webkit-mask: radial-gradient(circle 36px at 50% 14px, transparent 35px, #000 36px); mask: radial-gradient(circle 36px at 50% 14px, transparent 35px, #000 36px); }
+.tabs button { position: relative; min-height: 60px; border: 0; background: none; color: var(--muted); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: var(--fs-xs); line-height: 1.2; }
+.tabs svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .tabs button.on { color: var(--accent); font-weight: var(--fw-bold); }
+.tabs .add { justify-self: center; align-self: start; margin-top: -14px; width: 56px; min-height: 0; height: 56px; border-radius: 50%; background: var(--accent); color: var(--on-accent); box-shadow: 0 0 0 5px var(--bg), 0 3px 8px rgba(0,0,0,.18); }
+.tabs .add svg { width: 28px; height: 28px; stroke-width: 2.2; }
 .toast { position: fixed; left: 50%; bottom: calc(80px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); max-width: 90%; background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 20px; font-size: var(--fs-m); z-index: 40; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

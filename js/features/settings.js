@@ -13,6 +13,9 @@ const SETTING_ROWS = [
 ];
 function renderSettings() {
   $("v-settings").innerHTML =
+    '<div class="card"><button class="go" id="sLog"><div class="row"><span>買付の記録</span><span class="r">' +
+    state.logs.length +
+    "件</span></div></button></div>" +
     '<div class="card">' +
     SETTING_ROWS.map(
       (r) =>
@@ -25,6 +28,7 @@ function renderSettings() {
         "</span></div></button>",
     ).join("") +
     "</div>";
+  $("sLog").onclick = () => document.dispatchEvent(new CustomEvent("go-tab", { detail: "log" })); // 画面の切り替えは main.js が受ける
   $("v-settings")
     .querySelectorAll("[data-s]")
     .forEach((b) => {

@@ -3,7 +3,7 @@
 // 役割: ホームに並べる小さなカードと行の部品。数字を出すだけで、状態は変えない
 // 依存: util.js, calc.js, plan.js, history.js, storage.js, dom.js, fields.js
 // 公開: HV, pagerDots, bindPager, valueCard, noticeCard, barRow, statRows, paceText, yoyLine, benefitChip, toggleBenefit
-// 評価額・前回比・評価損益。個別株と投信を分けて見られる（両方あるときだけ切替を出す。保存しない）
+// 評価額（更新日・前回比つき）・評価損益。個別株と投信を分けて見られる（両方あるときだけ切替を出す。保存しない）
 const HV = { kind: "all", page: 0 }; // 切替の状態（保存しない）。page は目標の割合(0)／グラフ(1)
 const VKINDS = [
   ["all", "全体"],
@@ -27,14 +27,21 @@ function valueCard(s) {
   return (
     '<div class="card dense">' +
     (both ? segHtml("vKind", kind, VKINDS) : "") +
-    r("評価額" + (last ? "（" + mdStr(last) + "更新）" : ""), yen(v)) +
+    '<div class="row"><span>評価額' +
+    (last ? '<br><span class="sub">' + mdStr(last) + "更新</span>" : "") +
+    '</span><span class="r">' +
+    yen(v) +
     (p
-      ? r(
-          "前回（" + mdStr(p.since) + "）比",
-          sgn(dv) + " (" + (pct >= 0 ? "+" : "−") + Math.abs(pct).toFixed(1) + "%)",
-          dcls(dv),
-        )
+      ? '<br><span class="sub ' +
+        dcls(dv) +
+        '">前回比 ' +
+        sgn(dv) +
+        " (" +
+        (pct >= 0 ? "+" : "−") +
+        Math.abs(pct).toFixed(1) +
+        "%)</span>"
       : "") +
+    "</span></div>" +
     r("評価損益", sgn(v - c), dcls(v - c)) +
     "</div>"
   );

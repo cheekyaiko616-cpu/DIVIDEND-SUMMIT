@@ -2,7 +2,7 @@
 // ===== 記録の画面：買付の記録 =====
 // 役割: 買付を入れると、その銘柄の保有数と取得額が増える。記録を直すと入れ直し、削除すると元に戻る
 // 依存: util.js, model.js, calc.js, storage.js, dom.js, fields.js, sheet.js
-// 公開: renderLog
+// 公開: renderLog, openLog
 let lastHid = "";
 const LG = { range: "all", from: "", to: "", acc: "all", hid: "all" }; // 表示する期間（保存しない）。from・toは空なら制限なし
 const RANGES = [
@@ -83,7 +83,7 @@ function renderLog() {
     list += row(l);
   });
   el.innerHTML =
-    '<div class="pin"><button class="btn top-btn" id="lAdd">＋ 買付を記録</button>' +
+    '<div class="pin">' +
     (s.logs.length ? head : "") +
     '</div><div class="body">' +
     (s.logs.length
@@ -120,7 +120,6 @@ function renderLog() {
         renderLog();
       };
   });
-  $("lAdd").onclick = () => openLog();
   el.querySelectorAll("[data-l]").forEach((b) => {
     b.onclick = () => openLog(state.logs.find((y) => y.id === b.dataset.l));
   });

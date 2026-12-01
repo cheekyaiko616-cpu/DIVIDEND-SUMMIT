@@ -28,3 +28,5 @@ details.more summary::-webkit-details-marker { display: none; }
 details.more summary::after { content: "›"; margin-left: auto; color: var(--muted); transition: transform .15s; }
 details.more[open] summary::after { transform: rotate(90deg); }
 #v-mountain details.more > summary { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-l); padding: 0 16px; margin-bottom: 10px; }
+/* ホームは「くわしく」を開くまでスクロールしない */
+main:has(#v-mountain:not([hidden]) details.more:not([open])) { overflow: hidden; }
