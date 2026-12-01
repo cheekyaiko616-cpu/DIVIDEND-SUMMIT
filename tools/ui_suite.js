@@ -93,6 +93,11 @@
   ok("ホーム：「頂上」「合目」「元本」の言葉がどこにもない", !/頂上|合目|元本/.test($("v-mountain").textContent));
   ok("ホーム：割合の意味を示す見出しがある", /目標に対する割合/.test(text("#v-mountain")));
   ok("ホーム：細かい数字は「くわしく」の中にある", !!q("#v-mountain details.more") && !q("#v-mountain details.more").open && /投資額/.test(q("#v-mountain details.more").textContent));
+  { const xs = (c) => { const e = q("#v-mountain svg.lc polyline." + c); return e ? e.getAttribute("points").split(" ").map((p) => parseFloat(p)) : []; };
+    const pl = xs("plan"), fc = xs("fc"), ac = xs("act"); ok("グラフ：実績・予測の線が、設定した期間（計画の右端）を超えない", !pl.length || (Math.max(...fc, 0) <= Math.max(...pl) + 0.5 && Math.max(...ac, 0) <= Math.max(...pl) + 0.5));
+    const ts = qa("#v-mountain svg.lc text.lb").filter((e) => e.getAttribute("y") > 190), bs = ts.map((e) => e.getBoundingClientRect());
+    ok("グラフ：下の日付の文字が重ならない", bs.every((a, i) => bs.every((b, j) => i >= j || a.right <= b.left + 0.5 || b.right <= a.left + 0.5)));
+    ok("グラフ：予測の線は凡例と同じ色（実績と別の色）", !pl.length || getComputedStyle(q("#v-mountain svg.lc polyline.fc") || document.body).stroke !== getComputedStyle(q("#v-mountain svg.lc polyline.act")).stroke); }
   ok("ホーム：「目標まで」と「あと」が重複しない", !/目標まで（年間）/.test(text("#v-mountain")));
 
   // ===== 4. 設定：目標・期間・税 =====

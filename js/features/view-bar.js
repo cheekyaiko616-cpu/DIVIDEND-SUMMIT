@@ -71,22 +71,22 @@ function lineChart(s, fp) {
     fm = forecastMonths(s),
     tb = milestoneTable(s),
     flv = (t * fp) / 100;
-  const xEnd = Math.max(p.x1, now + (fm && fm < 240 ? fm : 0)),
+  const cn = Math.min(Math.max(now, p.x0), p.x1), // 横軸は設定した期間（開始〜期限）だけ。今がその外なら端に置く
     W = 320,
     H = 210,
     L = 26,
     R = 8,
     T = 12,
     B = 22;
-  const step = Math.max(1, Math.ceil((now - p.x0) / 60)),
+  const step = Math.max(1, Math.ceil((cn - p.x0) / 60)),
     act = [];
-  for (let i = p.x0; i <= now; i += step) act.push([i, annualAt(s, idxYm(i))]);
-  if (act[act.length - 1][0] !== now) act.push([now, annualTotal(s)]);
+  for (let i = p.x0; i <= cn; i += step) act.push([i, annualAt(s, idxYm(i))]);
+  if (act[act.length - 1][0] !== cn) act.push([cn, cn === now ? annualTotal(s) : annualAt(s, idxYm(cn))]);
   const hi = Math.max(t, ...act.map((a) => a[1])),
     lo = Math.min(p.a0, flv, ...act.map((a) => a[1])),
     ymin = Math.max(0, lo - (hi - lo) * 0.25),
     ymax = hi + (hi - lo) * 0.1;
-  const X = (i) => L + ((i - p.x0) / (xEnd - p.x0)) * (W - L - R),
+  const X = (i) => L + ((i - p.x0) / (p.x1 - p.x0)) * (W - L - R),
     Y = (v) => T + (1 - (v - ymin) / (ymax - ymin)) * (H - T - B);
   const pts = (a) => a.map((q) => X(q[0]).toFixed(1) + "," + Y(q[1]).toFixed(1)).join(" ");
   const lines = tb
@@ -141,15 +141,17 @@ function lineChart(s, fp) {
           : "",
     )
     .join("");
-  const fc =
-    fm && fm > 0 && fm < 240
-      ? '<polyline class="ln fc" points="' +
-        pts([
-          [now, annualTotal(s)],
-          [now + fm, t],
-        ]) +
-        '"/>'
-      : "";
+  const cur = annualTotal(s),
+    fEnd = Math.min(now + fm, p.x1), // 予測の線は、期限で切る
+    fc =
+      fm && fm > 0 && fm < 240 && now < p.x1
+        ? '<polyline class="ln fc" points="' +
+          pts([
+            [now, cur],
+            [fEnd, cur + ((t - cur) * (fEnd - now)) / fm],
+          ]) +
+          '"/>'
+        : "";
   const yl = (i) => {
     const [y, m] = idxYm(i).split("-");
     return y.slice(2) + "/" + Number(m);
@@ -173,15 +175,15 @@ function lineChart(s, fp) {
     '"/>' +
     dots +
     '<line class="now-ln" x1="' +
-    X(now) +
+    X(cn) +
     '" x2="' +
-    X(now) +
+    X(cn) +
     '" y1="' +
     T +
     '" y2="' +
     (H - B) +
     '"/><circle class="pt-now" cx="' +
-    X(now) +
+    X(cn) +
     '" cy="' +
     Y(annualTotal(s)) +
     '" r="4"/>' +
@@ -191,23 +193,23 @@ function lineChart(s, fp) {
     (H - 6) +
     '">' +
     yl(p.x0 + 1) +
-    '</text><text class="lb" x="' +
-    X(now) +
-    '" y="' +
-    (H - 6) +
-    '" text-anchor="middle">今</text><text class="lb" x="' +
+    "</text>" +
+    (X(cn) > L + 40 && X(cn) < W - R - 40
+      ? '<text class="lb" x="' + X(cn) + '" y="' + (H - 6) + '" text-anchor="middle">今</text>'
+      : "") +
+    '<text class="lb" x="' +
     X(p.x1) +
     '" y="' +
     (H - 6) +
     '" text-anchor="' +
-    (p.x1 === xEnd ? "end" : "middle") +
+    "end" +
     '">' +
     yl(p.x1) +
     "</text></svg>" +
     '<div class="lg">' +
     '<span><i style="background:var(--accent)"></i>実績</span>' +
     '<span><i style="background:var(--plan)"></i>計画</span>' +
-    '<span><i style="background:var(--accent);opacity:.5"></i>予測</span>' +
+    '<span><i class="fc"></i>予測</span>' +
     "</div>"
   );
 }

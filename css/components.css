@@ -56,10 +56,10 @@ p { margin: 8px 0; }
 .gl.on { stroke: var(--orange); stroke-width: 1.6; stroke-dasharray: 4 3; }
 .gl.top { stroke-dasharray: 4 3; opacity: .6; }
 .ln { fill: none; stroke-linejoin: round; stroke-linecap: round; }
-.ln.act { stroke: var(--accent); stroke-width: 3; }
+.ln.act { stroke: var(--accent); stroke-width: 3.5; }
 .ln.plan { stroke: var(--plan); stroke-width: 2; }
 .ln.cost { stroke: var(--muted); stroke-width: 2; stroke-dasharray: 5 3; }
-.ln.fc { stroke: var(--accent); stroke-width: 2; stroke-dasharray: 2 4; }
+.ln.fc { stroke: var(--focus); stroke-width: 2.5; stroke-dasharray: 6 4; }
 .pt-act { fill: var(--accent); stroke: var(--surface); stroke-width: 1; }
 .pt-plan { fill: var(--surface); stroke: var(--plan); stroke-width: 1.5; }
 .pt-now { fill: var(--orange); stroke: var(--surface); stroke-width: 1.5; }
@@ -68,6 +68,7 @@ p { margin: 8px 0; }
 .lb.on { fill: var(--orange); font-weight: 700; }
 .lb.ok { fill: var(--accent); font-weight: 700; }
 .lg { display: flex; gap: 14px; flex-wrap: wrap; font-size: var(--fs-s); color: var(--muted); margin-top: 6px; }
+.lg i.fc { background: repeating-linear-gradient(90deg, var(--focus) 0 5px, transparent 5px 8px); }
 .lg i { display: inline-block; width: 16px; height: 3px; border-radius: 2px; margin-right: 4px; vertical-align: middle; }
 .leg .row { padding: 6px 0; min-height: 0; }
 .dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
