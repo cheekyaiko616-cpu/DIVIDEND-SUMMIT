@@ -126,6 +126,14 @@ def header_list(head, key):
 
 def main():
     errors, warns = [], []
+    # オフライン用 sw.js の保存一覧が、index.html の読み込みファイルをすべて含むか
+    import re as _re
+    sw = (ROOT / "sw.js").read_text(encoding="utf-8")
+    listed = set(_re.findall(r'^\s*"([^"]+)",?$', sw, _re.M))
+    for a in _re.findall(r'(?:src|href)="([^"]+)"', (ROOT / "index.html").read_text(encoding="utf-8")):
+        if not a.startswith("http") and a not in listed: errors.append(f"sw.js: {a} が保存一覧にない（オフラインで開けなくなる）")
+    for a in listed:
+        if a != "./" and not (ROOT / a).exists() and "/" in a + "x" and a.endswith((".js", ".css", ".png", ".html", ".webmanifest")): errors.append(f"sw.js: {a} のファイルがない")
     html = read("index.html")
     scripts = re.findall(r'<script src="([^"]+)"></script>', html)
     files = sorted(str(p.relative_to(ROOT)) for p in (ROOT / "js").rglob("*.js"))

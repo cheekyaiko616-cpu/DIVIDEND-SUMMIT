@@ -33,3 +33,6 @@ hooks.onError = () => toast("保存できませんでした");
 load();
 showTab("mountain");
 initTabSwipe($("main"), ORDER, () => tab, showTab);
+// オフライン対応（ウェブで開いたときだけ。ファイルとして開いたときは使わない）
+if ("serviceWorker" in navigator && location.protocol.startsWith("http"))
+  navigator.serviceWorker.register("sw.js");
