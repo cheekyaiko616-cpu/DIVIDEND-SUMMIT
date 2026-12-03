@@ -164,6 +164,7 @@ function applyImport(st, plan) {
       m.avg = r.shares > 0 ? (r.cost / r.shares) * u : 0;
       m.price = r.shares > 0 && r.value > 0 ? (r.value / r.shares) * u : 0;
       syncTotals(m);
+      syncUsd(m);
       x.match.valueAt = x.row.value > 0 ? todayStr() : "";
       return;
     }

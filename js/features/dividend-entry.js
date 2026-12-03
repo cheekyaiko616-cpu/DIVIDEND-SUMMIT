@@ -17,7 +17,7 @@ function showDividendStep(ids, i) {
     '<p class="row nb"><b>' +
     esc(h.name) +
     "</b></p>" +
-    fNum("dDps", "1株あたりの年間配当（予想）", "", "円", true) +
+    fNum("dDps", "1株あたりの年間配当（予想・税引前）", "", h.usd ? "ドル" : "円", true) +
     fChecks("dMonths", "配当を受け取る月", h.months);
   const acts = [
     {
@@ -29,7 +29,13 @@ function showDividendStep(ids, i) {
         if (num("dDps") <= 0) errs.push(["dDps", "1以上を入れてください"]);
         if (!months.length) errs.push(["dMonths", "月を選んでください"]);
         if (errs.length) return errs.forEach((e) => showErr(e[0], e[1]));
-        Object.assign(h, { dps: num("dDps"), dpsAt: todayStr(), months });
+        Object.assign(
+          h,
+          h.usd
+            ? { dpsU: num("dDps"), dps: Math.round(num("dDps") * h.fx * 100) / 100 }
+            : { dps: num("dDps") },
+          { dpsAt: todayStr(), months },
+        );
         save();
         finishDividendEntry(ids, i + 1);
       },

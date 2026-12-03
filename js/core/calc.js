@@ -5,7 +5,10 @@
 // 公開: taxFactor, netDividend, divOf, dueOf, thisMon, holdingValue, annualTotal, targetAnnual, progress, nextMilestone, updateDay, stockYield, forecastMonths, nisaUsed, coreRatio, applyLog, monthClimb, staleDays, daysSince, valueStale, filterList, benefitTotal
 const TAX = 0.79685; // 特定口座：所得税15.315%＋住民税5%＝20.315%を引いた残りの割合
 // NISAは、受け取り方式が「非課税」のときだけ税がかからない（設定で切り替える）
-const taxFactor = (h, g) => (h.account === "specific" ? TAX : g.nisaTaxFree ? 1 : TAX);
+const US_TAX = 0.9; // 米国株：米国で10%引かれた残りの割合（現地税引後）
+const taxFactor = (h, g) =>
+  (h.account === "specific" ? TAX : g.nisaTaxFree ? 1 : TAX) *
+  (h.market === "us" && g.usLocalTax ? US_TAX : 1);
 const netDividend = (h, g) => h.shares * h.dps * taxFactor(h, g);
 const benefitEligible = (h) => h.benefit > 0 && (h.threshold <= 0 || h.shares >= h.threshold);
 const benefitOf = (h, g) => (g.benefit && benefitEligible(h) ? h.benefit : 0);
@@ -77,6 +80,7 @@ function applyLog(s, log, sign) {
   if (h.avg !== undefined) {
     if (h.shares > 0) h.avg = (cost / h.shares) * unitOf(h); // 買い増しは、平均の取得単価に直す
     syncTotals(h);
+    syncUsd(h);
   }
 }
 // その月の買付で、年間の手取り配当がいくら増えたか

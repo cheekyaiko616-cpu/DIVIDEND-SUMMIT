@@ -78,7 +78,7 @@
   ok("登録：3銘柄", state.holdings.length === 3);
   ok("登録：インデックスは配当0・市場は投信", state.holdings[2].dps === 0 && state.holdings[2].market === "fund");
   $("hAdd").click(); pick("hType", "index"); ok("種類：インデックスにすると配当の欄を隠し、単位が口に変わる", $("hDpsW").hidden && /口/.test(text('[data-f="hShares"] label'))); closeSheet();
-  ok("計算：年間の手取り配当（NISA非課税＋特定口座の20.315%引き）", Math.abs(annualTotal(state) - (20000 + 14500 * 0.79685)) < 0.01, annualTotal(state));
+  ok("計算：年間の手取り配当（NISA非課税＋米国株の特定口座は米国10%と20.315%引き）", Math.abs(annualTotal(state) - (20000 + 14500 * 0.79685 * 0.9)) < 0.01, annualTotal(state));
 
   // ===== 3. 山の画面：10分割バー・目標の切り替え =====
   go("mountain");
@@ -159,6 +159,19 @@
     const names = qa("#v-holdings [data-h]").map((e) => e.textContent), fi = names.findIndex((t) => /テスト投信/.test(t));
     ok("銘柄：配当除外の投信は優先度を表示せず、最低ランクで並ぶ", fi >= 0 && !/優先/.test(names[fi]) && names.slice(fi + 1).every((t) => /テスト投信|売却済み/.test(t) || /優先 低/.test(t)));
     state.holdings = state.holdings.filter((h) => h.id !== "tFund"); pick("hSort", "added"); go("mountain"); }
+  { go("settings"); const a0 = annualTotal(state); ok("設定：米国株の配当は現地税引後が標準", state.goal.usLocalTax === true);
+    q('[data-s="tax"]').click(); pick("gUs", "0"); act(0); const a1 = annualTotal(state); ok("設定：米国株を税引前にすると年間配当が増える", a1 > a0 && state.goal.usLocalTax === false);
+    q('[data-s="tax"]').click(); pick("gUs", "1"); act(0); ok("設定：現地税引後に戻すと元の値", Math.abs(annualTotal(state) - a0) < 0.01); go("mountain"); }
+  { go("holdings"); $("hAdd").click(); typeIn("hName", "テストUSD"); pick("hMkt", "us"); ok("ドル入力：米国株だけ通貨の選択が出る", !$("hUsW").hidden); pick("hMkt", "jp"); ok("ドル入力：日本株では通貨の選択が出ない", $("hUsW").hidden); pick("hMkt", "us");
+    ok("ドル入力：円のときは為替欄を出さない", q('[data-f="hFx"]').hidden); pick("hCur", "usd"); ok("ドル入力：ドルにすると為替欄が出て、単位がドルになる", !q('[data-f="hFx"]').hidden && q('[data-f="hAvg"] .unit').textContent === "ドル");
+    typeIn("hShares", "10"); typeIn("hAvg", "100"); typeIn("hPrice", "120"); typeIn("hDps", "2"); act(0); ok("ドル入力：為替が空だと保存できない", sheetOpen() && !state.holdings.some((h) => h.name === "テストUSD"));
+    typeIn("hFx", "150"); act(0); const u = state.holdings.find((h) => h.name === "テストUSD");
+    ok("ドル入力：円に直して保存される（取得150円×100…）", !!u && u.usd && u.avg === 15000 && u.price === 18000 && u.dps === 300 && u.cost === 150000 && u.value === 180000 && u.avgU === 100 && u.fx === 150);
+    q('[data-h="' + u.id + '"]').click(); ok("ドル入力：直すときはドルの値が出る", $("hAvg").value === "100" && $("hPrice").value === "120" && $("hDps").value === "2" && $("hFx").value === "150" && $("hCur").value === "usd");
+    typeIn("hFx", "160"); act(0); ok("ドル入力：為替を変えると円の値が変わる", u.avg === 16000 && u.price === 19200 && u.dps === 320 && u.avgU === 100);
+    const cl = cleanHolding(JSON.parse(JSON.stringify(u))); ok("ドル入力：保存し直しても同じ（再起動・復元）", cl.avg === u.avg && cl.usd === true && cl.dps === u.dps);
+    applyLog(state, { hid: u.id, shares: 10, amount: 200000 }, 1); ok("ドル入力：買い増しでも、ドルの取得単価が合う", Math.abs(u.avgU * u.fx - u.avg) < 0.5 && u.shares === 20);
+    state.holdings = state.holdings.filter((h) => h !== u); save(); go("mountain"); }
   { go("mountain"); ok("ホーム評価額：個別株と投信の切替がある", !!$("vKind") && $("vKind").querySelectorAll("button").length === 3);
     const sum = (f) => state.holdings.filter((h) => h.shares > 0 && f(h)).reduce((a, h) => a + holdingValue(h), 0), yenT = (n) => n.toLocaleString("ja-JP") + "円";
     q('#vKind [data-v="stock"]').click(); ok("ホーム評価額：個別株だけの評価額になる", text("#v-mountain").includes(yenT(sum((h) => h.type === "stock"))) && q('#vKind [data-v="stock"]').classList.contains("on"));

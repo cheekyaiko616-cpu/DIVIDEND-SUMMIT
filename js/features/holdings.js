@@ -30,6 +30,8 @@ function sortList(list) {
 }
 // 優先度の順位。配当を入れない投信は、設定にかかわらず最低（3）として扱う
 const rank = (x) => (x.type === "index" && x.nodiv ? 3 : x.prio);
+// 為替の入力欄の初期値：ほかのドル建て銘柄で使った為替
+const fxLast = () => (state.holdings.find((h) => h.usd) || { fx: "" }).fx;
 function holdingRow(x) {
   const ben =
     x.threshold > 0
@@ -166,6 +168,11 @@ function openHolding(x) {
     dps: "",
     benefit: "",
     threshold: "",
+    usd: false,
+    fx: "",
+    avgU: "",
+    priceU: "",
+    dpsU: "",
     goalS: "",
     goalL: "",
     prio: 2,
@@ -187,10 +194,14 @@ function openHolding(x) {
     fNum("hGoalS", "短期の目標株数", v.goalS || "", "株") +
     fNum("hGoalL", "長期の目標株数", v.goalL || "", "株") +
     "</div>" +
-    fNum("hAvg", "取得単価", v.avg, "円", true) +
-    fNum("hPrice", "現在値（空なら取得単価）", v.price, "円", true) +
+    '<div id="hUsW" class="grid2">' +
+    fSelect("hCur", "入力の通貨", v.usd ? "usd" : "jpy", { jpy: "円", usd: "ドル" }) +
+    fNum("hFx", "1ドル＝何円", v.fx || fxLast(), "円", true) +
+    "</div>" +
+    fNum("hAvg", "取得単価", v.usd ? v.avgU : v.avg, "円", true) +
+    fNum("hPrice", "現在値（空なら取得単価）", v.usd ? v.priceU : v.price, "円", true) +
     '<div id="hDpsW">' +
-    fNum("hDps", "1株あたりの年間配当（予想）", v.dps, "円", true) +
+    fNum("hDps", "1株あたりの年間配当（予想・税引前）", v.usd ? v.dpsU : v.dps, "円", true) +
     "</div>" +
     fChecks("hMonths", "配当を受け取る月", v.months) +
     '<details class="more"' +
@@ -222,6 +233,14 @@ function openHolding(x) {
       // 種類に合わせて、名前と単位を変える。インデックスは配当の欄を出さない
       const idx = $("hType").value === "index";
       $("hDpsW").hidden = idx;
+      // 米国株だけ、円かドルかを選べる。ドルのときは為替を入れ、金額の単位をドルにする
+      const us = $("hMkt").value === "us" && !idx,
+        usd = us && $("hCur").value === "usd";
+      $("hUsW").hidden = !us;
+      $("hFx").closest("[data-f]").hidden = !usd;
+      ["hAvg", "hPrice", "hDps"].forEach((k) => {
+        document.querySelector('[data-f="' + k + '"] .unit').textContent = usd ? "ドル" : "円";
+      });
       document.querySelector('[data-f="hShares"] label').textContent = idx
         ? "保有口数（売却したら0）"
         : "保有株数（売却したら0）";
@@ -260,6 +279,8 @@ function openHolding(x) {
       else if ($("hMkt").value === "fund") $("hMkt").value = "jp";
       sync();
     }; // インデックスは投信、個別株は日本を初期に
+    $("hMkt").onchange = sync;
+    $("hCur").onchange = sync;
     sync();
   });
 }
@@ -269,6 +290,8 @@ function saveHolding() {
     errs = [];
   if (!val("hName")) errs.push(["hName", "銘柄名を入れてください"]);
   if (num("hShares") < (editingH ? 0 : 1)) errs.push(["hShares", "1以上を入れてください"]); // 直すときは0（売却済み）も可
+  const usd = $("hMkt").value === "us" && type !== "index" && $("hCur").value === "usd";
+  if (usd && num("hFx") <= 0) errs.push(["hFx", "為替を入れてください"]);
   if (errs.length) {
     errs.forEach((e) => showErr(e[0], e[1]));
     document.querySelector('[data-f="' + errs[0][0] + '"]').scrollIntoView({ block: "center" });
@@ -284,16 +307,14 @@ function saveHolding() {
     market: $("hMkt").value,
     sector: val("hSec"),
     shares: num("hShares"),
+    usd,
+    fx: usd ? num("hFx") : 0,
     avg: num("hAvg"),
     price: num("hPrice"),
-    valueAt:
-      num("hPrice") <= 0
-        ? ""
-        : editingH && editingH.price === num("hPrice") && editingH.valueAt
-          ? editingH.valueAt
-          : todayStr(),
+    avgU: usd ? num("hAvg") : 0,
+    priceU: usd ? num("hPrice") : 0,
+    dpsU: usd ? dps : 0,
     dps,
-    dpsAt: editingH && editingH.dps === dps ? editingH.dpsAt : todayStr(),
     benefit: num("hBen"),
     threshold: num("hThr"),
     goalS: num("hGoalS"),
@@ -302,6 +323,10 @@ function saveHolding() {
     nodiv: $("hNoDiv").value === "1",
     months: checked("hMonths"),
   });
+  // 更新日は、値が変わったときだけ今日にする（円に直した値で比べる）
+  const same = (k, d) => editingH && editingH[k] === next[k] && editingH[d];
+  next.valueAt = next.price <= 0 ? "" : same("price", "valueAt") ? editingH.valueAt : todayStr();
+  next.dpsAt = same("dps", "dpsAt") ? editingH.dpsAt : todayStr();
   if (editingH) Object.assign(editingH, next);
   else state.holdings.push(next);
   closeSheet();

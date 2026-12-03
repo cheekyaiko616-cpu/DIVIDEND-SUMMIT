@@ -10,6 +10,11 @@ const S = `(()=>{const s=DEFAULT_STATE();s.holdings=[
  {id:"b",name:"B",type:"stock",account:"specific",shares:100,cost:340000,dps:145,benefit:0,threshold:0,months:[4,10]},
  {id:"c",name:"C",type:"index",account:"nisa_tsumitate",shares:1,cost:480000,dps:0,benefit:0,threshold:0,months:[]}];return s;})()`;
 t("年間手取り(NISA非課税+特定)", `Math.round(annualTotal(${S}))`, Math.round(20000 + 14500 * 0.79685));
+t("米国株の配当は現地税引後（10%引く）が標準", `(()=>{const s=${S};return [s.goal.usLocalTax, taxFactor({market:"us",account:"nisa_growth"},s.goal), taxFactor({market:"us",account:"specific"},s.goal), taxFactor({market:"jp",account:"specific"},s.goal)].map((x)=>Math.round(x*100000)/100000).join()})()`, "1,0.9,0.71717,0.79685");
+t("米国株の配当を税引前にもできる", `(()=>{const s=${S};s.goal.usLocalTax=false;return taxFactor({market:"us",account:"nisa_growth"},s.goal)})()`, 1);
+t("ドル建て：円に直して持つ", `(()=>{const h=cleanHolding({market:"us",type:"stock",shares:10,usd:true,fx:150,avgU:100,priceU:120,dpsU:2});return [h.usd,h.avg,h.price,h.dps,h.cost,h.value].join()})()`, "true,15000,18000,300,150000,180000");
+t("ドル建て：為替が無ければ円のまま", `(()=>{const h=cleanHolding({market:"us",type:"stock",shares:10,usd:true,fx:0,avg:1000,avgU:100});return [h.usd,h.avg].join()})()`, "false,1000");
+t("ドル建て：米国株以外では使わない", `cleanHolding({market:"jp",type:"stock",shares:1,usd:true,fx:150,avgU:100,avg:5}).usd`, false);
 t("NISA課税設定", `(()=>{const s=${S};s.goal.nisaTaxFree=false;return Math.round(annualTotal(s))})()`, Math.round(20000 * 0.79685 + 14500 * 0.79685));
 t("優待を合算", `(()=>{const s=${S};s.goal.benefit=true;return Math.round(annualTotal(s))})()`, Math.round(20000 + 14500 * 0.79685 + 5000));
 t("優待の合計（条件を満たす分）", `benefitTotal(${S})`, 5000);
@@ -46,7 +51,7 @@ t("壊れたデータの復元", `sanitize({holdings:[{name:"x",account:"zzz",sh
 const L = `(()=>{const s=${S};s.holdings[0].market="jp";s.holdings[0].sector="銀行";s.holdings[0].value=700000;s.holdings[1].market="us";s.holdings[1].sector="住宅";s.holdings[2].market="fund";return s})()`;
 t("市場の絞り込み", `filterList(${L},"us").length`, 1);
 t("税引前の年間配当", `summary(${L}.holdings,${L}.goal,"cost",false).annual`, 34500);
-t("年利(評価額基準)", `Math.round(summary(${L}.holdings,${L}.goal,"value",true).yieldPct*100)/100`, Math.round((20000 + 14500 * 0.79685) / (700000 + 340000 + 480000) * 10000) / 100);
+t("年利(評価額基準)", `Math.round(summary(${L}.holdings,${L}.goal,"value",true).yieldPct*100)/100`, Math.round((20000 + 14500 * 0.79685 * 0.9) / (700000 + 340000 + 480000) * 10000) / 100);
 t("評価額が空なら取得額", `holdingValue(${L}.holdings[1])`, 340000);
 t("カテゴリ別の分け方", `distribution(${L}.holdings,${L}.goal,"cat","cost",true).map(x=>x.label)`, ["日本", "米国"]);
 t("投信だけの絞り込みでも、円チャートに銘柄が出る（評価額の割合）", `distribution(filterList(${L},"fund"),${L}.goal,"name","value",true).map(x=>x.label)`, ["C"]);

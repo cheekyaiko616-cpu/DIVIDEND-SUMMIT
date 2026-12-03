@@ -91,9 +91,18 @@ function openSetting(k) {
       fSelect("gTax", "NISAの配当の受け取り方式", g.nisaTaxFree ? "1" : "0", {
         1: "株式数比例配分方式（非課税）",
         0: "それ以外（課税として計算）",
-      }) + fSelect("gBen", "株主優待", g.benefit ? "1" : "0", { 0: "現金配当のみ", 1: "優待の価値も合算" }),
+      }) +
+        fSelect("gUs", "米国株の配当", g.usLocalTax ? "1" : "0", {
+          1: "現地税引後（10%を引く）",
+          0: "税引前",
+        }) +
+        fSelect("gBen", "株主優待", g.benefit ? "1" : "0", { 0: "現金配当のみ", 1: "優待の価値も合算" }),
       saveBtn(
-        () => ({ nisaTaxFree: $("gTax").value === "1", benefit: $("gBen").value === "1" }),
+        () => ({
+          nisaTaxFree: $("gTax").value === "1",
+          usLocalTax: $("gUs").value === "1",
+          benefit: $("gBen").value === "1",
+        }),
         () => [],
       ),
     );
