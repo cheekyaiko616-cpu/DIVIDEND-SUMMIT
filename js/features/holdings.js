@@ -1,9 +1,10 @@
 "use strict";
 // ===== 銘柄の画面：一覧・登録・直す・消す =====
 // 役割: 保有銘柄の一覧と、登録・修正の全画面（くわしい項目は折りたたむ）
-// 依存: util.js, model.js, calc.js, storage.js, dom.js, fields.js, sheet.js, dividend-entry.js
+// 依存: util.js, model.js, calc.js, storage.js, dom.js, fields.js, sheet.js, dividend-entry.js, etf-entry.js
 // 公開: renderHoldings, openHolding
-let editingH = null;
+let editingH = null,
+  etfH = null; // 開いている銘柄画面の、ETF月別実績の入力
 const HS = { sort: "added", acc: "all" }; // 並び順（保存しない）
 const SORTS = {
   added: "登録順",
@@ -114,7 +115,7 @@ function renderHoldings() {
       : "") +
     (state.holdings.length > 1
       ? '<div class="grid2">' +
-        fSelect("hAcc", "口座", HS.acc, Object.assign({ all: "全て" }, ACCOUNTS)) +
+        fSelect("hFlt", "口座", HS.acc, Object.assign({ all: "全て" }, ACCOUNTS)) +
         fSelect("hSort", "並び順", HS.sort, SORTS) +
         "</div>"
       : "") +
@@ -139,9 +140,9 @@ function renderHoldings() {
     "</div>";
   $("hAdd").onclick = () => openHolding(null);
   if ($("hDiv")) $("hDiv").onclick = openDividendEntry;
-  if ($("hAcc"))
-    $("hAcc").onchange = () => {
-      HS.acc = $("hAcc").value;
+  if ($("hFlt"))
+    $("hFlt").onchange = () => {
+      HS.acc = $("hFlt").value;
       renderHoldings();
     };
   if ($("hSort"))
@@ -178,12 +179,13 @@ function openHolding(x) {
     prio: 2,
     nodiv: false,
     months: [],
+    etf: false,
   };
   const body =
     fText("hName", "銘柄名", v.name, 40) +
     fText("hTicker", "銘柄コード（任意）", v.ticker, 12) +
     '<div class="grid2">' +
-    fSelect("hType", "種類", v.type, { stock: "個別株", index: "インデックス" }) +
+    fSelect("hType", "種類", v.etf ? "etf" : v.type, { stock: "個別株", etf: "ETF", index: "インデックス" }) +
     fSelect("hMkt", "市場", v.market, MARKETS) +
     "</div>" +
     fSelect("hAcc", "口座", v.account, ACCOUNTS) +
@@ -203,7 +205,10 @@ function openHolding(x) {
     '<div id="hDpsW">' +
     fNum("hDps", "1株あたりの年間配当（予想・税引前）", v.usd ? v.dpsU : v.dps, "円", true) +
     "</div>" +
+    '<div id="hMonW">' +
     fChecks("hMonths", "配当を受け取る月", v.months) +
+    "</div>" +
+    etfHtml() +
     '<details class="more"' +
     (v.sector || v.benefit || v.threshold || v.nodiv ? " open" : "") +
     "><summary>くわしく</summary>" +
@@ -231,11 +236,17 @@ function openHolding(x) {
   openSheet(x ? "銘柄を直す" : "銘柄を登録", body, acts, () => {
     const sync = () => {
       // 種類に合わせて、名前と単位を変える。インデックスは配当の欄を出さない
-      const idx = $("hType").value === "index";
-      $("hDpsW").hidden = idx;
+      const idx = $("hType").value === "index",
+        etf = $("hType").value === "etf";
       // 米国株だけ、円かドルかを選べる。ドルのときは為替を入れ、金額の単位をドルにする
       const us = $("hMkt").value === "us" && !idx,
         usd = us && $("hCur").value === "usd";
+      // ETFは、前の年の実績があれば、年間配当と配当月はそこから決まる（入力欄は隠す）
+      const auto = etf && !!etfH.plan();
+      $("hDpsW").hidden = idx || auto;
+      $("hMonW").hidden = auto;
+      $("hEtfW").hidden = !etf;
+      etfH.units();
       $("hUsW").hidden = !us;
       $("hFx").closest("[data-f]").hidden = !usd;
       ["hAvg", "hPrice", "hDps"].forEach((k) => {
@@ -273,20 +284,30 @@ function openHolding(x) {
           };
         });
     };
+    // 米国のETFは、分配をドルで入れるのを初期にする（新規のとき）
+    const usDefault = () => {
+      if (!x && $("hMkt").value === "us" && $("hType").value === "etf") $("hCur").value = "usd";
+    };
     $("hType").onchange = () => {
       const idx = $("hType").value === "index";
       if (idx) $("hMkt").value = "fund";
       else if ($("hMkt").value === "fund") $("hMkt").value = "jp";
+      usDefault();
       sync();
     }; // インデックスは投信、個別株は日本を初期に
-    $("hMkt").onchange = sync;
+    $("hMkt").onchange = () => {
+      usDefault();
+      sync();
+    };
     $("hCur").onchange = sync;
+    etfH = bindEtf(x, () => $("hMkt").value === "us" && $("hCur").value === "usd", sync);
     sync();
   });
 }
 function saveHolding() {
   clearErrs($("shB"));
-  const type = $("hType").value,
+  const kind = $("hType").value,
+    type = kind === "index" ? "index" : "stock",
     errs = [];
   if (!val("hName")) errs.push(["hName", "銘柄名を入れてください"]);
   if (num("hShares") < (editingH ? 0 : 1)) errs.push(["hShares", "1以上を入れてください"]); // 直すときは0（売却済み）も可
@@ -322,6 +343,8 @@ function saveHolding() {
     prio: Number($("hPrio").value),
     nodiv: $("hNoDiv").value === "1",
     months: checked("hMonths"),
+    etf: kind === "etf",
+    act: kind === "etf" ? etfH.act() : {},
   });
   // 更新日は、値が変わったときだけ今日にする（円に直した値で比べる）
   const same = (k, d) => editingH && editingH[k] === next[k] && editingH[d];

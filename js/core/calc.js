@@ -2,13 +2,15 @@
 // ===== 配当・進み具合の計算 =====
 // 役割: 税引後の配当・達成率・次の合目・到達予測・元本の内訳。画面に触れない
 // 依存: util.js, model.js
-// 公開: taxFactor, netDividend, divOf, dueOf, thisMon, holdingValue, annualTotal, targetAnnual, progress, nextMilestone, updateDay, stockYield, forecastMonths, nisaUsed, coreRatio, applyLog, monthClimb, staleDays, daysSince, valueStale, filterList, benefitTotal
+// 公開: taxFactor, netDividend, divOf, dueOf, thisMon, holdingValue, annualTotal, targetAnnual, progress, nextMilestone, updateDay, stockYield, forecastMonths, nisaUsed, coreRatio, applyLog, monthShare, monthClimb, staleDays, daysSince, valueStale, filterList, benefitTotal
 const TAX = 0.79685; // 特定口座：所得税15.315%＋住民税5%＝20.315%を引いた残りの割合
 // NISAは、受け取り方式が「非課税」のときだけ税がかからない（設定で切り替える）
 const US_TAX = 0.9; // 米国株：米国で10%引かれた残りの割合（現地税引後）
-const taxFactor = (h, g) =>
-  (h.account === "specific" ? TAX : g.nisaTaxFree ? 1 : TAX) *
-  (h.market === "us" && g.usLocalTax ? US_TAX : 1);
+// 外国税額控除ありのときは、国内の税から米国の10%が差し引かれるので、課税される口座では米国の10%を別に引かない
+const taxFactor = (h, g) => {
+  const taxed = h.account === "specific" || !g.nisaTaxFree;
+  return (taxed ? TAX : 1) * (h.market === "us" && g.usLocalTax && !(g.usCredit && taxed) ? US_TAX : 1);
+};
 const netDividend = (h, g) => h.shares * h.dps * taxFactor(h, g);
 const benefitEligible = (h) => h.benefit > 0 && (h.threshold <= 0 || h.shares >= h.threshold);
 const benefitOf = (h, g) => (g.benefit && benefitEligible(h) ? h.benefit : 0);
@@ -100,10 +102,18 @@ const valueStale = (h) => (h.value > 0 ? daysSince(h.valueAt) : 0); // 評価額
 const filterList = (s, f) =>
   s.holdings.filter((h) => h.shares > 0 && !h.nodiv && (f === "all" || h.market === f)); // 売却済みと配当除外は数えない
 const thisMon = () => Number(monthStr().slice(5, 7));
-// その月（1〜12）に配当が入る銘柄と、1回あたりの金額（年間を配当月の数で等分した目安）。多い順
+// その月（1〜12）の、年間配当に対する割合。ETFは月別の実績に比例、ほかは配当月で等分
+const monthShare = (h, mon) => {
+  const ms = h.months || [];
+  if (!ms.includes(mon)) return 0;
+  const w = h.mw || {},
+    t = ms.reduce((a, m) => a + (w[m] || 0), 0);
+  return t > 0 ? (w[mon] || 0) / t : 1 / ms.length;
+};
+// その月（1〜12）に配当が入る銘柄と、1回あたりの金額（ETFは月別の実績の割合、ほかは年間を配当月の数で等分した目安）。多い順
 const dueOf = (list, g, mon, after = true) =>
   list
     .filter((h) => h.shares > 0 && (h.months || []).includes(mon))
-    .map((h) => ({ h, amt: divOf(h, g, after) / h.months.length }))
+    .map((h) => ({ h, amt: divOf(h, g, after) * monthShare(h, mon) }))
     .filter((x) => x.amt > 0)
     .sort((a, b) => b.amt - a.amt);

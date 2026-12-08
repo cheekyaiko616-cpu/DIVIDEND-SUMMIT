@@ -96,11 +96,13 @@ function openSetting(k) {
           1: "現地税引後（10%を引く）",
           0: "税引前",
         }) +
+        fSelect("gCr", "外国税額控除（課税口座の米国株）", g.usCredit ? "1" : "0", { 0: "なし", 1: "あり" }) +
         fSelect("gBen", "株主優待", g.benefit ? "1" : "0", { 0: "現金配当のみ", 1: "優待の価値も合算" }),
       saveBtn(
         () => ({
           nisaTaxFree: $("gTax").value === "1",
           usLocalTax: $("gUs").value === "1",
+          usCredit: $("gCr").value === "1",
           benefit: $("gBen").value === "1",
         }),
         () => [],

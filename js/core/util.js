@@ -2,7 +2,7 @@
 // ===== 共通の小さな関数 =====
 // 役割: 金額・日付・月・文字の整形。画面には触れない
 // 依存: なし
-// 公開: mdStr, sgn, dcls, esc, yen, toNum, uid, todayStr, monthStr, ymIdx, idxYm, addMonths, ymLabel
+// 公開: pad2, mdStr, sgn, dcls, esc, yen, toNum, uid, todayStr, monthStr, ymIdx, idxYm, addMonths, ymLabel
 const esc = (s) =>
   String(s).replace(
     /[&<>"']/g,

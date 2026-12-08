@@ -4,9 +4,9 @@
 
 ## 構成
 - `index.html` 入口（部品の読み込み順：core → ui → features → main）
-- `js/core/` 計算とデータ（util, model, calc, plan, stats, storage）
+- `js/core/` 計算とデータ（util, etf, model, calc, plan, stats, storage）
 - `js/ui/` 共通の画面部品（dom, fields, sheet, tab-swipe）
-- `js/features/` 画面ごと（holdings, home-cards, view-bar, mountain, analysis, log, settings）
+- `js/features/` 画面ごと（holdings, etf-entry, home-cards, view-bar, mountain, analysis, log, settings）
 - `css/` base / components / forms
 - `tools/` build.py（1ファイル化。`--sample` でサンプル入り）、test_model.js、test_regress.js、test_ui.js、check_structure.py、make_icons.py
 

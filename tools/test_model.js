@@ -11,6 +11,9 @@ const S = `(()=>{const s=DEFAULT_STATE();s.holdings=[
  {id:"c",name:"C",type:"index",account:"nisa_tsumitate",shares:1,cost:480000,dps:0,benefit:0,threshold:0,months:[]}];return s;})()`;
 t("年間手取り(NISA非課税+特定)", `Math.round(annualTotal(${S}))`, Math.round(20000 + 14500 * 0.79685));
 t("米国株の配当は現地税引後（10%引く）が標準", `(()=>{const s=${S};return [s.goal.usLocalTax, taxFactor({market:"us",account:"nisa_growth"},s.goal), taxFactor({market:"us",account:"specific"},s.goal), taxFactor({market:"jp",account:"specific"},s.goal)].map((x)=>Math.round(x*100000)/100000).join()})()`, "1,0.9,0.71717,0.79685");
+t("外国税額控除あり：特定口座の米国株は国内の税だけ（米国の10%は別に引かない）", `(()=>{const s=${S};s.goal.usCredit=true;return [taxFactor({market:"us",account:"specific"},s.goal),taxFactor({market:"jp",account:"specific"},s.goal),taxFactor({market:"us",account:"nisa_growth"},s.goal)].join()})()`, "0.79685,0.79685,0.9");
+t("外国税額控除あり：NISAを課税にすると、NISAの米国株も国内の税だけ", `(()=>{const s=${S};s.goal.usCredit=true;s.goal.nisaTaxFree=false;return taxFactor({market:"us",account:"nisa_growth"},s.goal)})()`, 0.79685);
+t("外国税額控除：既定はなし・保存の点検で残る", `(()=>{const s=${S};const r=sanitize(JSON.parse(JSON.stringify(Object.assign(s,{goal:Object.assign(s.goal,{usCredit:true})}))));return [DEFAULT_STATE().goal.usCredit, r.goal.usCredit, sanitize({goal:{}}).goal.usCredit]})()`, [false, true, false]);
 t("米国株の配当を税引前にもできる", `(()=>{const s=${S};s.goal.usLocalTax=false;return taxFactor({market:"us",account:"nisa_growth"},s.goal)})()`, 1);
 t("ドル建て：円に直して持つ", `(()=>{const h=cleanHolding({market:"us",type:"stock",shares:10,usd:true,fx:150,avgU:100,priceU:120,dpsU:2});return [h.usd,h.avg,h.price,h.dps,h.cost,h.value].join()})()`, "true,15000,18000,300,150000,180000");
 t("ドル建て：為替が無ければ円のまま", `(()=>{const h=cleanHolding({market:"us",type:"stock",shares:10,usd:true,fx:0,avg:1000,avgU:100});return [h.usd,h.avg].join()})()`, "false,1000");
@@ -35,6 +38,18 @@ t("単価：記録を取り消すと元の単価に戻る", `(()=>{const s=DEFAU
 t("単価：保存の点検をもう一度通しても同じ", `(()=>{const h=cleanHolding({shares:7,cost:1000,value:1300});return JSON.stringify(cleanHolding(h))===JSON.stringify(h)})()`, true);
 t("配当除外：保存の点検で残る・既定は含める", `(()=>{const s=${S};s.holdings[0].nodiv=true;const r=sanitize(JSON.parse(JSON.stringify(s)));return [r.holdings[0].nodiv, r.holdings[1].nodiv]})()`, [true, false]);
 t("1年前の配当：その後の買付分を引く", `(()=>{const s=${S};s.logs=[{id:"l1",month:addMonths(monthStr(),-2),hid:"b",amount:100000,shares:50}];return Math.round(annualAt(s,addMonths(monthStr(),-12)))})()`, Math.round(20000 + 14500 * 0.79685 - 50 * 145 * 0.79685));
+// ETFの月別実績：前の年の実績が、今年の年間配当・配当月・月ごとの割合になる
+const ETF = `(()=>{const y=thisYear();const a={};a[(y-1)+"-03"]=0.5;a[(y-1)+"-06"]=0.3;a[(y-1)+"-09"]=0.4;a[(y-1)+"-12"]=0.6;a[y+"-03"]=0.7;return cleanHolding({id:"e",name:"E",type:"stock",etf:true,market:"us",usd:true,fx:150,account:"specific",shares:100,avg:50,act:a})})()`;
+t("ETF：前の年の合計（ドル×為替）が年間配当になる", `(()=>{const h=${ETF};return [h.dpsU,h.dps,h.months.join()]})()`, [1.8, 270, "3,6,9,12"]);
+t("ETF：当年の実績は、次の年の予想として残る（今年の予想には使わない）", `(()=>{const h=${ETF};return [Object.keys(h.act).length, h.dps]})()`, [5, 270]);
+t("ETF：特定口座の米国は、現地税と国内の税を引いて円にする", `(()=>{const h=${ETF};const s=DEFAULT_STATE();return Math.round(netDividend(h,s.goal)*100)/100})()`, Math.round(27000 * 0.79685 * 0.9 * 100) / 100);
+t("ETF：月ごとの金額は実績の割合（3月が6月より多い）", `(()=>{const h=${ETF};const s=DEFAULT_STATE();const d=(m)=>Math.round(dueOf([h],s.goal,m)[0].amt);return [d(3),d(6),d(9),d(12),dueOf([h],s.goal,1).length]})()`, [5379, 3227, 4303, 6454, 0]);
+t("ETF：月別の合計は年間の手取りと一致", `(()=>{const h=${ETF};const s=DEFAULT_STATE();return Math.round(monthlyOf([h],s.goal,true).reduce((a,b)=>a+b,0))===Math.round(netDividend(h,s.goal))})()`, true);
+t("ETF：前の年の実績がなければ、手入力の配当と配当月のまま", `(()=>{const y=thisYear();const a={};a[y+"-03"]=0.7;const h=cleanHolding({type:"stock",etf:true,shares:10,dps:40,months:[4,10],act:a});return [h.dps,h.months.join(),Object.keys(h.mw).length]})()`, [40, "4,10", 0]);
+t("ETF：保存の点検をもう一度通しても同じ", `(()=>{const h=${ETF};return JSON.stringify(cleanHolding(h))===JSON.stringify(h)})()`, true);
+t("ETF：個別株・インデックスには月別実績を持たせない", `[cleanHolding({type:"stock",act:{"2025-03":1}}).act, cleanHolding({type:"index",etf:true,act:{"2025-03":1}}).etf]`, [undefined, undefined]);
+t("ETF：実績の点検（不正な月・0・文字は捨てる）", `Object.keys(cleanAct({"2025-03":1,"2025-13":1,"2025-04":0,"x":2,"2025-05":"abc"})).join()`, "2025-03");
+t("等分：ETF以外は配当月で等分のまま", `(()=>{const s=DEFAULT_STATE();const h=cleanHolding({type:"stock",shares:100,dps:10,months:[4,10]});return [Math.round(dueOf([h],s.goal,4)[0].amt),Math.round(dueOf([h],s.goal,10)[0].amt)]})()`, [500, 500]);
 t("達成率", `Math.round(progress(${S})*10)/10`, Math.round((20000 + 14500 * 0.79685) / 120000 * 1000) / 10);
 t("次の合目は3合目", `nextMilestone(${S}).n`, 3);
 t("NISA使用額", `nisaUsed(${S}).total`, 1080000);

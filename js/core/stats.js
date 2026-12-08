@@ -65,15 +65,15 @@ function treemap(items, x, y, w, h, vertical, base) {
         treemap(c, x, y + h * r, w, h * (1 - r), !vertical, b + k),
       );
 }
-// 月ごとの受取（権利月に年間の配当を等分）
+// 月ごとの受取（権利月に年間の配当を等分。ETFは月別の実績の割合）
 function monthlyOf(list, g, after) {
   const out = Array(12).fill(0);
   list.forEach((h) => {
     const ms = h.months || [];
     if (!ms.length) return;
-    const a = divOf(h, g, after) / ms.length;
+    const a = divOf(h, g, after);
     ms.forEach((m) => {
-      out[m - 1] += a;
+      out[m - 1] += a * monthShare(h, m);
     });
   });
   return out;

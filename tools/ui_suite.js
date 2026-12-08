@@ -138,8 +138,8 @@
     go("log"); ok("記録：上のボタンは固定で、一覧だけスクロールする", getComputedStyle(m).overflowY === "hidden" && getComputedStyle(q("#v-log .body")).overflowY === "auto"); go("mountain"); }
   { go("mountain"); ok("ホーム：割合とグラフは横スライドで切り替わる（2枚・点2つ）", qa("#mPager .pg").length === (planInfo(state) ? 2 : 1) && qa("#mDots button").length === (planInfo(state) ? 2 : 0) && getComputedStyle($("mPager")).scrollSnapType.includes("x"));
     ok("ホーム：スライドの1枚目は目標に対する割合、2枚目はグラフ", /目標に対する割合/.test(qa("#mPager .pg")[0].textContent) && !planInfo(state) || !!qa("#mPager .pg")[1].querySelector("svg"));
-    go("holdings"); pick("hAcc", "nisa_growth"); const accs = qa("#v-holdings [data-h]").map((el) => state.holdings.find((h) => h.id === el.dataset.h).account);
-    ok("銘柄：口座で絞り込める", accs.length > 0 && accs.every((x) => x === "nisa_growth"), accs.join()); pick("hAcc", "all"); ok("銘柄：口座を全てに戻せる", qa("#v-holdings [data-h]").length > accs.length);
+    go("holdings"); pick("hFlt", "nisa_growth"); const accs = qa("#v-holdings [data-h]").map((el) => state.holdings.find((h) => h.id === el.dataset.h).account);
+    ok("銘柄：口座で絞り込める", accs.length > 0 && accs.every((x) => x === "nisa_growth"), accs.join()); pick("hFlt", "all"); ok("銘柄：口座を全てに戻せる", qa("#v-holdings [data-h]").length > accs.length);
     go("mountain"); }
   { go("mountain"); state.holdings.forEach((h) => { h.valueAt = ""; }); renderMountain(); const hh = Math.round($("v-mountain").getBoundingClientRect().height);   // 知らせが出ている最悪の状態でも、「くわしく」まで1画面（約600px）
     ok("ホーム：「くわしく」まで1画面に収まる（高さ " + hh + "px）", hh <= 600 && !!q("#v-mountain details.more summary")); state.holdings.forEach((h) => { h.valueAt = todayStr(); }); renderMountain(); }
@@ -161,7 +161,12 @@
     state.holdings = state.holdings.filter((h) => h.id !== "tFund"); pick("hSort", "added"); go("mountain"); }
   { go("settings"); const a0 = annualTotal(state); ok("設定：米国株の配当は現地税引後が標準", state.goal.usLocalTax === true);
     q('[data-s="tax"]').click(); pick("gUs", "0"); act(0); const a1 = annualTotal(state); ok("設定：米国株を税引前にすると年間配当が増える", a1 > a0 && state.goal.usLocalTax === false);
-    q('[data-s="tax"]').click(); pick("gUs", "1"); act(0); ok("設定：現地税引後に戻すと元の値", Math.abs(annualTotal(state) - a0) < 0.01); go("mountain"); }
+    q('[data-s="tax"]').click(); pick("gUs", "1"); act(0); ok("設定：現地税引後に戻すと元の値", Math.abs(annualTotal(state) - a0) < 0.01);
+    const us = cleanHolding({ id: "tUs", name: "控除試験", type: "stock", market: "us", account: "specific", shares: 100, avg: 100, dps: 100 }); state.holdings.push(us); const b0 = annualTotal(state);
+    q('[data-s="tax"]').click(); ok("設定：外国税額控除の選択がある（既定はなし）", $("gCr").value === "0"); pick("gCr", "1"); act(0); const b1 = annualTotal(state);
+    ok("設定：控除ありにすると、特定口座の米国株の手取りが増える（71.7%→79.7%）", state.goal.usCredit === true && b1 > b0 && Math.abs(netDividend(us, state.goal) - 10000 * 0.79685) < 0.01);
+    q('[data-s="tax"]').click(); pick("gCr", "0"); act(0); ok("設定：控除なしに戻すと元の値", Math.abs(annualTotal(state) - b0) < 0.01);
+    state.holdings = state.holdings.filter((h) => h.id !== "tUs"); save(); go("mountain"); }
   { go("holdings"); $("hAdd").click(); typeIn("hName", "テストUSD"); pick("hMkt", "us"); ok("ドル入力：米国株だけ通貨の選択が出る", !$("hUsW").hidden); pick("hMkt", "jp"); ok("ドル入力：日本株では通貨の選択が出ない", $("hUsW").hidden); pick("hMkt", "us");
     ok("ドル入力：円のときは為替欄を出さない", q('[data-f="hFx"]').hidden); pick("hCur", "usd"); ok("ドル入力：ドルにすると為替欄が出て、単位がドルになる", !q('[data-f="hFx"]').hidden && q('[data-f="hAvg"] .unit').textContent === "ドル");
     typeIn("hShares", "10"); typeIn("hAvg", "100"); typeIn("hPrice", "120"); typeIn("hDps", "2"); act(0); ok("ドル入力：為替が空だと保存できない", sheetOpen() && !state.holdings.some((h) => h.name === "テストUSD"));
@@ -169,6 +174,26 @@
     ok("ドル入力：円に直して保存される（取得150円×100…）", !!u && u.usd && u.avg === 15000 && u.price === 18000 && u.dps === 300 && u.cost === 150000 && u.value === 180000 && u.avgU === 100 && u.fx === 150);
     q('[data-h="' + u.id + '"]').click(); ok("ドル入力：直すときはドルの値が出る", $("hAvg").value === "100" && $("hPrice").value === "120" && $("hDps").value === "2" && $("hFx").value === "150" && $("hCur").value === "usd");
     typeIn("hFx", "160"); act(0); ok("ドル入力：為替を変えると円の値が変わる", u.avg === 16000 && u.price === 19200 && u.dps === 320 && u.avgU === 100);
+  { go("holdings"); $("hAdd").click(); pick("hType", "etf"); const yr = thisYear(), yb = qa("#hAy button");
+    ok("ETF：種類にETFが選べて、月別実績の欄が出る", !$("hEtfW").hidden && qa("#hAct .fld").length === 12 && yb.length === 3);
+    pick("hType", "stock"); ok("ETF：個別株に戻すと月別実績の欄は消える", $("hEtfW").hidden && !$("hDpsW").hidden); pick("hType", "etf");
+    typeIn("hName", "テストETF"); pick("hMkt", "us"); ok("ETF：米国にすると入力がドルになる", $("hCur").value === "usd" && q('[data-f="hA1"] .unit').textContent === "ドル");
+    pick("hAcc", "specific"); typeIn("hFx", "150"); typeIn("hShares", "100"); typeIn("hAvg", "50"); typeIn("hPrice", "60");
+    yb[1].click(); typeIn("hA3", "0.5"); typeIn("hA6", "0.3"); typeIn("hA9", "0.4"); typeIn("hA12", "0.6");
+    ok("ETF：前の年の合計が出る", text("#hActSum").includes((yr - 1) + "年の合計") && text("#hActSum").includes("1.8ドル"));
+    ok("ETF：前の年の実績があると、配当の入力欄（年間配当・月）は隠れる", $("hDpsW").hidden && $("hMonW").hidden && text("#hActSum").includes("今年の予想（" + (yr - 1) + "年の実績）"));
+    yb[2].click(); typeIn("hA3", "0.7"); ok("ETF：年を切り替えても入力が残る・今年の合計が出る", text("#hActSum").includes(yr + "年の合計") && text("#hActSum").includes("0.7ドル"));
+    yb[1].click(); ok("ETF：前の年に戻ると、入れた値が出る", $("hA3").value === "0.5" && $("hA12").value === "0.6");
+    act(0); const e = state.holdings.find((h) => h.name === "テストETF");
+    ok("ETF：保存で、前の年の実績が年間配当・配当月・円換算（ドル×為替）になる", !!e && e.etf && e.type === "stock" && e.dpsU === 1.8 && e.dps === 270 && e.months.join() === "3,6,9,12" && e.mw[3] === 75 && e.mw[12] === 90);
+    ok("ETF：今年の実績は、来年の予想用に残る", e.act[yr + "-03"] === 0.7 && e.act[(yr - 1) + "-12"] === 0.6);
+    ok("ETF：選んだ特定口座で保存され、手取りは現地税と国内の税を引いた円（100株×270円）", e.account === "specific" && Math.abs(netDividend(e, state.goal) - 27000 * 0.79685 * 0.9) < 0.01);
+    ok("ETF：月ごとの金額が実績の割合で違う", dueOf([e], state.goal, 3)[0].amt > dueOf([e], state.goal, 6)[0].amt && dueOf([e], state.goal, 1).length === 0);
+    q('[data-h="' + e.id + '"]').click(); ok("ETF：直すときは種類ETF・実績・ドルが出る", $("hType").value === "etf" && $("hCur").value === "usd" && !$("hEtfW").hidden);
+    qa("#hAy button")[1].click(); typeIn("hA6", "0.35"); act(0); ok("ETF：実績を直すと年間配当も変わる", e.dpsU === 1.85 && e.dps === 277.5);
+    const re = sanitize(JSON.parse(JSON.stringify(state))).holdings.find((h) => h.name === "テストETF"); ok("ETF：復元・再起動しても同じ", re.dps === e.dps && re.months.join() === e.months.join() && re.etf === true && re.act[yr + "-03"] === 0.7);
+    state.holdings = state.holdings.filter((h) => h !== e); save(); // 後の試験の並びを変えないよう、試験用の銘柄は消す
+  }
     const cl = cleanHolding(JSON.parse(JSON.stringify(u))); ok("ドル入力：保存し直しても同じ（再起動・復元）", cl.avg === u.avg && cl.usd === true && cl.dps === u.dps);
     applyLog(state, { hid: u.id, shares: 10, amount: 200000 }, 1); ok("ドル入力：買い増しでも、ドルの取得単価が合う", Math.abs(u.avgU * u.fx - u.avg) < 0.5 && u.shares === 20);
     state.holdings = state.holdings.filter((h) => h !== u); save(); go("mountain"); }
