@@ -36,6 +36,7 @@ const DEFAULT_STATE = () => ({
   logs: [],
   history: [],
   backupAt: "",
+  fx: { r: 0, at: "" }, // 自動で取った1ドルの円と、取った日
 });
 const isYm = (v) => typeof v === "string" && /^\d{4}-\d{2}$/.test(v);
 const nonNeg = (v) => Math.max(0, toNum(v));
@@ -155,5 +156,7 @@ function sanitize(raw) {
       return { d: x.d, i };
     });
   s.backupAt = /^\d{4}-\d{2}-\d{2}$/.test(d.backupAt) ? d.backupAt : "";
+  const f = d.fx || {};
+  if (nonNeg(f.r) > 0 && /^\d{4}-\d{2}-\d{2}$/.test(f.at)) s.fx = { r: nonNeg(f.r), at: f.at };
   return s;
 }

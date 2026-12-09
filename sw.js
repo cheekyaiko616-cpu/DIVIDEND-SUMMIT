@@ -18,6 +18,7 @@ const FILES = [
   "js/core/util.js",
   "js/core/etf.js",
   "js/core/model.js",
+  "js/core/fx.js",
   "js/core/calc.js",
   "js/core/plan.js",
   "js/core/stats.js",
@@ -38,6 +39,7 @@ const FILES = [
   "js/features/analysis.js",
   "js/features/log.js",
   "js/features/importer.js",
+  "js/features/fx-update.js",
   "js/features/settings.js",
   "js/main.js",
 ];

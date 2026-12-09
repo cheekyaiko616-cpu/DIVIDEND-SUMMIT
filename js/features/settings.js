@@ -1,13 +1,14 @@
 "use strict";
 // ===== 設定の画面：目標・積立・期間・税と優待・バックアップ =====
 // 役割: 項目の一覧を出し、押した項目の全画面で入力する。バックアップは書き出しと、点検つきの復元
-// 依存: util.js, storage.js, dom.js, fields.js, sheet.js, importer.js
+// 依存: util.js, storage.js, dom.js, fields.js, sheet.js, fx-update.js, importer.js
 // 公開: renderSettings
 const SETTING_ROWS = [
   ["goal", "目標", (g) => "月 " + yen(g.monthly)],
   ["save", "毎月の積立", (g) => "月 " + yen(g.core + g.sat)],
   ["term", "期間", (g) => (g.deadline ? ymLabel(g.deadline) + "まで" : "未設定")],
   ["tax", "税と優待", (g) => (g.nisaTaxFree ? "NISA非課税" : "NISA課税") + (g.benefit ? "・優待あり" : "")],
+  ["fx", "為替（ドル円）", () => (state.fx.r ? state.fx.r.toFixed(2) + "円 " + mdStr(state.fx.at) : "未取得")],
   ["import", "SBI証券から取り込み", () => ""],
   ["data", "バックアップ", () => (state.backupAt ? mdStr(state.backupAt) : "未実施")],
 ];
@@ -108,8 +109,12 @@ function openSetting(k) {
         () => [],
       ),
     );
+  else if (k === "fx") refreshFx();
   else if (k === "import") openImport();
   else openData();
+}
+async function refreshFx() {
+  toast((await updateFx(true)) ? "更新しました" : "更新できませんでした");
 }
 async function exportBackup() {
   const name = "mountain-backup-" + todayStr().replace(/-/g, "") + ".json",

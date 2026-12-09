@@ -146,4 +146,13 @@ t("表示：月日", `[mdStr("2026-01-05"),mdStr("2026-12-25")]`, ["1/5", "12/25
 t("表示：増減の符号", `[sgn(1200),sgn(-300),sgn(0),sgn(0.4),dcls(5),dcls(-5),dcls(0)]`, ["+1,200円", "−300円", "±0円", "±0円", "up", "dn", ""]);
 t("取り込み：評価額の増減（今の評価額がある銘柄だけ）", `(()=>{const s=${PL};s.holdings[0].value=10000;const p=planImport(s,parseSbiCsv(${csvU}).rows);return [p.dvCount,p.dv,p.items.find(x=>x.match).dv]})()`, [1, 1964, 1964]);
 t("取り込み：今の評価額が空なら増減は出さない", `(()=>{const s=${PL};s.holdings[0].value=0;const p=planImport(s,parseSbiCsv(${csvU}).rows);return [p.dvCount,p.items.find(x=>x.match).dv]})()`, [0, null]);
+// ===== 為替の自動更新 =====
+const FXS = `(()=>{const s=DEFAULT_STATE();s.holdings=[cleanHolding({id:"u",market:"us",shares:10,usd:true,fx:150,avgU:100,priceU:120,dpsU:2}),cleanHolding({id:"j",market:"jp",shares:10,avg:1000,price:1100,dps:50})];return s})()`;
+t("為替：取得結果から円を取り出す（小数2桁）", `[parseFx({rates:{JPY:154.2345}}),parseFx({rates:{JPY:"x"}}),parseFx({rates:{}}),parseFx(null),parseFx({rates:{JPY:5}}),parseFx({rates:{JPY:9999}})]`, [154.23, 0, 0, 0, 0, 0]);
+t("為替：今日取っていなければ取る", `(()=>{const s=DEFAULT_STATE();const a=fxDue(s,"2026-12-09");s.fx={r:150,at:"2026-12-09"};return [a,fxDue(s,"2026-12-09"),fxDue(s,"2026-12-10")]})()`, [true, false, true]);
+t("為替：ドル建てだけ円の値が変わる（円建ては変わらない）", `(()=>{const s=${FXS};applyFx(s,160,"2026-12-09");const u=s.holdings[0],j=s.holdings[1];return [s.fx.r,s.fx.at,u.fx,u.avg,u.price,u.dps,u.value,j.avg,j.price,j.value]})()`, [160, "2026-12-09", 160, 16000, 19200, 320, 192000, 1000, 1100, 11000]);
+t("為替：ドルの値は変わらない", `(()=>{const s=${FXS};applyFx(s,160,"2026-12-09");const u=s.holdings[0];return [u.avgU,u.priceU,u.dpsU,u.usd]})()`, [100, 120, 2, true]);
+t("為替：同じ入れ物のまま書き換える（開いている画面の銘柄を壊さない）", `(()=>{const s=${FXS};const o=s.holdings[0];applyFx(s,160,"2026-12-09");return s.holdings[0]===o})()`, true);
+t("為替：ETFの月別実績（ドル）も円に直る", `(()=>{const s=DEFAULT_STATE();s.holdings=[cleanHolding({id:"e",market:"us",type:"stock",etf:true,shares:10,usd:true,fx:150,avgU:100,priceU:100,act:{[(thisYear()-1)+"-03"]:1}})];const a=s.holdings[0].dps;applyFx(s,300,"2026-12-09");return [a,s.holdings[0].dps]})()`, [150, 300]);
+t("為替：保存の点検で残る・壊れた値は捨てる", `(()=>{const s=${FXS};applyFx(s,160,"2026-12-09");const r=sanitize(JSON.parse(JSON.stringify(s)));return [r.fx.r,r.fx.at,sanitize({fx:{r:-1,at:"x"}}).fx.r,sanitize({holdings:[],goal:{}}).fx.at]})()`, [160, "2026-12-09", 0, ""]);
 console.log(fail ? fail + "件失敗" : "全部成功"); process.exit(fail ? 1 : 0);

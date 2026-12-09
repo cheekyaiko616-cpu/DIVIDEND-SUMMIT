@@ -31,8 +31,8 @@ function sortList(list) {
 }
 // 優先度の順位。配当を入れない投信は、設定にかかわらず最低（3）として扱う
 const rank = (x) => (x.type === "index" && x.nodiv ? 3 : x.prio);
-// 為替の入力欄の初期値：ほかのドル建て銘柄で使った為替
-const fxLast = () => (state.holdings.find((h) => h.usd) || { fx: "" }).fx;
+// 為替の入力欄の初期値：自動で取った為替。なければ、ほかのドル建て銘柄で使った為替
+const fxLast = () => state.fx.r || (state.holdings.find((h) => h.usd) || { fx: "" }).fx;
 function holdingRow(x) {
   const ben =
     x.threshold > 0

@@ -101,7 +101,7 @@
   ok("ホーム：「目標まで」と「あと」が重複しない", !/目標まで（年間）/.test(text("#v-mountain")));
 
   // ===== 4. 設定：目標・期間・税 =====
-  go("settings"); ok("設定：項目の一覧", qa("[data-s]").length === 6);
+  go("settings"); ok("設定：項目の一覧", qa("[data-s]").length === 7);
   { const bad = [];   // 文字が枠の上下中央にあるか（ボタン・ピル・チップ・バッジ・目盛り）
     const chk = () => document.querySelectorAll("button:not([hidden]), .pill, .chip, .badge, .sg, .tabs button, #tabs button").forEach((e) => {
       const r = e.getBoundingClientRect(); if (r.height < 14 || !e.textContent.trim() || e.closest("[hidden]") || r.width === 0) return;
@@ -174,6 +174,15 @@
     ok("ドル入力：円に直して保存される（取得150円×100…）", !!u && u.usd && u.avg === 15000 && u.price === 18000 && u.dps === 300 && u.cost === 150000 && u.value === 180000 && u.avgU === 100 && u.fx === 150);
     q('[data-h="' + u.id + '"]').click(); ok("ドル入力：直すときはドルの値が出る", $("hAvg").value === "100" && $("hPrice").value === "120" && $("hDps").value === "2" && $("hFx").value === "150" && $("hCur").value === "usd");
     typeIn("hFx", "160"); act(0); ok("ドル入力：為替を変えると円の値が変わる", u.avg === 16000 && u.price === 19200 && u.dps === 320 && u.avgU === 100);
+    { const f0 = window.fetch, d0 = state.fx; let calls = 0;   // 為替の自動更新（通信は見本の返事に差し替える）
+      window.fetch = () => { calls++; return Promise.resolve({ ok: true, json: () => Promise.resolve({ rates: { JPY: 158.5 } }) }); };
+      state.fx = { r: 0, at: "" }; const r1 = await updateFx(false);
+      ok("為替：今日まだなら取りに行き、ドル建ての円の値が変わる", r1 && calls === 1 && state.fx.r === 158.5 && u.fx === 158.5 && u.avg === 15850 && u.price === 19020 && u.dps === 317 && u.avgU === 100);
+      const r2 = await updateFx(false); ok("為替：同じ日にはもう取りに行かない", !r2 && calls === 1);
+      window.fetch = () => Promise.reject(new Error("offline")); const r3 = await updateFx(true); ok("為替：つながらないときは前のレートのまま・エラーを出さない", !r3 && state.fx.r === 158.5 && u.fx === 158.5);
+      window.fetch = () => Promise.resolve({ ok: true, json: () => Promise.resolve({ rates: {} }) }); ok("為替：変な結果は使わない", !(await updateFx(true)) && state.fx.r === 158.5);
+      go("settings"); ok("設定：為替の行に円と日付が出る", /158\.50円/.test(text("#v-settings")));
+      window.fetch = f0; applyFx(state, 160, todayStr()); state.fx = d0; save(); go("holdings"); }
   { go("holdings"); $("hAdd").click(); pick("hType", "etf"); const yr = thisYear(), yb = qa("#hAy button");
     ok("ETF：種類にETFが選べて、月別実績の欄が出る", !$("hEtfW").hidden && qa("#hAct .fld").length === 12 && yb.length === 3);
     pick("hType", "stock"); ok("ETF：個別株に戻すと月別実績の欄は消える", $("hEtfW").hidden && !$("hDpsW").hidden); pick("hType", "etf");

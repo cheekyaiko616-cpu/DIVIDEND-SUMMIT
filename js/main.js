@@ -33,6 +33,11 @@ hooks.onError = () => toast("保存できませんでした");
 load();
 showTab("mountain");
 initTabSwipe($("main"), ORDER, () => tab, showTab);
+// 為替は日に1回だけ更新する。開きっぱなしの場合は、日が変わったあとに開き直したときに更新（タイマーは使わない）
+updateFx(false);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) updateFx(false);
+});
 // オフライン対応（ウェブで開いたときだけ。ファイルとして開いたときは使わない）
 if ("serviceWorker" in navigator && location.protocol.startsWith("http"))
   navigator.serviceWorker.register("sw.js");
