@@ -11,6 +11,8 @@ p { margin: 8px 0; }
 .row:last-child { border-bottom: 0; }
 .row.nb { border: 0; padding: 4px 0; min-height: 0; }
 .r { text-align: right; }
+#v-holdings .row .r { flex-shrink: 0; max-width: 50%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }   /* 銘柄名が長くても、右の金額は2段に折り返さない（名前のほうが折り返す） */
+#v-holdings .row > span:first-child { min-width: 0; }
 .go { position: relative; width: 100%; background: none; border: 0; border-bottom: 1px solid var(--border); text-align: left; padding: 0; }
 .go:last-child { border-bottom: 0; }
 .go .row { border: 0; padding-right: 18px; }

@@ -100,6 +100,12 @@
     ok("グラフ：予測の線は凡例と同じ色（実績と別の色）", !pl.length || getComputedStyle(q("#v-mountain svg.lc polyline.fc") || document.body).stroke !== getComputedStyle(q("#v-mountain svg.lc polyline.act")).stroke); }
   ok("ホーム：「目標まで」と「あと」が重複しない", !/目標まで（年間）/.test(text("#v-mountain")));
 
+  { go("holdings"); const base = state.holdings.length;   // 銘柄名が長くても、右の金額（円）は2段にならない
+    state.holdings.push(cleanHolding({ id: "tmpA", name: "短い", shares: 100, avg: 1000, price: 1200 }), cleanHolding({ id: "tmpB", name: "とても長い名前の銘柄ファンド・インデックス・オープン（為替ヘッジなし）", ticker: "ABCDEFG", shares: 100, avg: 1000, price: 1234567 }));
+    renderHoldings(); const hA = q('[data-h="tmpA"] .r').getBoundingClientRect().height, hB = q('[data-h="tmpB"] .r').getBoundingClientRect().height, w = q('[data-h="tmpB"] .r').scrollWidth <= q('[data-h="tmpB"] .r').clientWidth + 1;
+    ok("銘柄：名前が長くても、右の金額は1段のまま", Math.abs(hA - hB) < 1 && w);
+    state.holdings.length = base; renderHoldings(); }
+
   // ===== 4. 設定：目標・期間・税 =====
   go("settings"); ok("設定：項目の一覧", qa("[data-s]").length === 7);
   { const bad = [];   // 文字が枠の上下中央にあるか（ボタン・ピル・チップ・バッジ・目盛り）
