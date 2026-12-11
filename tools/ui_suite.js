@@ -127,7 +127,7 @@
     });
     ["mountain", "holdings", "analysis", "log", "settings"].forEach((t) => { go(t); chk2(t); }); go("mountain");
     ok("文字の位置：同じカードの右寄せの数字は右端がそろう（" + bad2.slice(0, 4).join(" / ") + "）", bad2.length === 0); }
-  { go("holdings"); pick("hSort", "div"); ok("銘柄：配当額順は右に年間配当", /円\/年/.test(q("#v-holdings .card .r").textContent));
+  { go("holdings"); ok("銘柄：初めの並び順は配当額順", $("hSort").value === "div" && /円\/年/.test(q("#v-holdings .card .r").textContent)); pick("hSort", "div"); ok("銘柄：配当額順は右に年間配当", /円\/年/.test(q("#v-holdings .card .r").textContent));
     pick("hSort", "yield"); ok("銘柄：利回り順は右に利回り%", /%$/.test(q("#v-holdings .card .r").firstChild.textContent.trim()));
     pick("hSort", "added"); go("mountain"); }
   { const bad3 = [];   // カードの中の文字は、上・下・左の余白がほぼ同じ（中心にそろう）

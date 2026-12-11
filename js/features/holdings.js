@@ -5,7 +5,7 @@
 // 公開: renderHoldings, openHolding
 let editingH = null,
   etfH = null; // 開いている銘柄画面の、ETF月別実績の入力
-const HS = { sort: "added", acc: "all" }; // 並び順（保存しない）
+const HS = { sort: "div", acc: "all" }; // 並び順（保存しない）
 const SORTS = {
   added: "登録順",
   account: "口座",
