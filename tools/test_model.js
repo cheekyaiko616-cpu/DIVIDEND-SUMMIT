@@ -50,6 +50,10 @@ t("ETF：保存の点検をもう一度通しても同じ", `(()=>{const h=${ETF
 t("ETF：個別株・インデックスには月別実績を持たせない", `[cleanHolding({type:"stock",act:{"2025-03":1}}).act, cleanHolding({type:"index",etf:true,act:{"2025-03":1}}).etf]`, [undefined, undefined]);
 t("ETF：実績の点検（不正な月・0・文字は捨てる）", `Object.keys(cleanAct({"2025-03":1,"2025-13":1,"2025-04":0,"x":2,"2025-05":"abc"})).join()`, "2025-03");
 t("等分：ETF以外は配当月で等分のまま", `(()=>{const s=DEFAULT_STATE();const h=cleanHolding({type:"stock",shares:100,dps:10,months:[4,10]});return [Math.round(dueOf([h],s.goal,4)[0].amt),Math.round(dueOf([h],s.goal,10)[0].amt)]})()`, [500, 500]);
+// 買付：取得額は足し上げた額になり、消すと元に戻る（株・投信・ドル建て）
+t("買付：株は取得額が増え、平均の取得単価に直る", `(()=>{const s=DEFAULT_STATE();const h=cleanHolding({id:"a",type:"stock",shares:10,avg:1500.5});s.holdings=[h];applyLog(s,{hid:"a",amount:8000,shares:5},1);return [h.shares,h.cost,Math.round(h.avg*100)/100]})()`, [15, 23005, 1533.67]);
+t("買付：消すと元の保有数・取得額に戻る（株・投信・ドル建て）", `(()=>{const s=DEFAULT_STATE();const a=cleanHolding({id:"a",type:"stock",shares:10,avg:1500.5}),i=cleanHolding({id:"i",type:"index",market:"fund",shares:123456,avg:25000}),u=cleanHolding({id:"u",type:"stock",market:"us",usd:true,fx:150,shares:7,avgU:123.45});s.holdings=[a,i,u];const b=s.holdings.map(h=>[h.shares,h.cost].join());const L=[{hid:"a",amount:8000,shares:5},{hid:"i",amount:30000,shares:0},{hid:"u",amount:20000,shares:3}];L.forEach(l=>applyLog(s,l,1));L.forEach(l=>applyLog(s,l,-1));return s.holdings.map((h,k)=>Math.abs(h.cost-Number(b[k].split(",")[1]))<=1&&h.shares===Number(b[k].split(",")[0]))})()`, [true, true, true]);
+t("買付：保有数を直したあとに古い買付を消しても、取得額が0にならず取得単価はそのまま", `(()=>{const s=DEFAULT_STATE();const a=cleanHolding({id:"a",type:"stock",shares:100,avg:1000});s.holdings=[a];const L={hid:"a",amount:200000,shares:40};applyLog(s,L,1);a.shares=60;syncTotals(a);const c=a.cost,v=a.avg;applyLog(s,L,-1);return [a.shares,a.cost>0,Math.abs(a.avg-v)<0.01]})()`, [20, true, true]);
 t("達成率", `Math.round(progress(${S})*10)/10`, Math.round((20000 + 14500 * 0.79685) / 120000 * 1000) / 10);
 t("次の合目は3合目", `nextMilestone(${S}).n`, 3);
 t("NISA使用額", `nisaUsed(${S}).total`, 1080000);

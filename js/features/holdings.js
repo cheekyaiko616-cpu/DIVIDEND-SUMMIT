@@ -3,7 +3,10 @@
 // 役割: 保有銘柄の一覧と、登録・修正の全画面（くわしい項目は折りたたむ）
 // 依存: util.js, model.js, calc.js, storage.js, dom.js, fields.js, sheet.js, dividend-entry.js, etf-entry.js
 // 公開: renderHoldings, openHolding
-let editingH = null,
+// 入力欄に出す数：円の長い小数（買付で平均を出し直したあとなど）は小数2桁までに丸めて見せる
+const shownNum = (n) => (n === "" || n == null ? "" : String(Math.round(Number(n) * 100) / 100));
+let numKeep = {}, // 開いている銘柄画面で、見せた文字と元の値の組。触らずに保存するなら元の値のまま（取得額・更新日がずれない）
+  editingH = null,
   etfH = null; // 開いている銘柄画面の、ETF月別実績の入力
 const HS = { sort: "div", acc: "all" }; // 並び順（保存しない）
 const SORTS = {
@@ -200,8 +203,8 @@ function openHolding(x) {
     fSelect("hCur", "入力の通貨", v.usd ? "usd" : "jpy", { jpy: "円", usd: "ドル" }) +
     fNum("hFx", "1ドル＝何円", v.fx || fxLast(), "円", true) +
     "</div>" +
-    fNum("hAvg", "取得単価", v.usd ? v.avgU : v.avg, "円", true) +
-    fNum("hPrice", "現在値（空なら取得単価）", v.usd ? v.priceU : v.price, "円", true) +
+    fNum("hAvg", "取得単価", shownNum(v.usd ? v.avgU : v.avg), "円", true) +
+    fNum("hPrice", "現在値（空なら取得単価）", shownNum(v.usd ? v.priceU : v.price), "円", true) +
     '<div id="hDpsW">' +
     fNum("hDps", "1株あたりの年間配当（予想・税引前）", v.usd ? v.dpsU : v.dps, "円", true) +
     "</div>" +
@@ -219,6 +222,9 @@ function openHolding(x) {
     "</div>" +
     fSelect("hNoDiv", "配当の計算", v.nodiv ? "1" : "0", { 0: "入れる", 1: "入れない（成長株など）" }) +
     "</details>";
+  const rawAvg = v.usd ? v.avgU : v.avg,
+    rawPrice = v.usd ? v.priceU : v.price;
+  numKeep = { hAvg: [shownNum(rawAvg), rawAvg], hPrice: [shownNum(rawPrice), rawPrice] };
   const acts = [{ label: "保存", run: saveHolding }];
   if (x)
     acts.push({
@@ -318,7 +324,12 @@ function saveHolding() {
     document.querySelector('[data-f="' + errs[0][0] + '"]').scrollIntoView({ block: "center" });
     return;
   }
-  const dps = type === "index" ? 0 : num("hDps");
+  const dps = type === "index" ? 0 : num("hDps"),
+    // 見せた文字のままなら、元の（丸めていない）値を使う
+    keep = (id) =>
+      numKeep[id] && val(id) === numKeep[id][0] && numKeep[id][1] !== "" ? Number(numKeep[id][1]) : num(id),
+    avg = keep("hAvg"),
+    price = keep("hPrice");
   const next = cleanHolding({
     id: editingH ? editingH.id : uid(),
     name: val("hName"),
@@ -330,10 +341,10 @@ function saveHolding() {
     shares: num("hShares"),
     usd,
     fx: usd ? num("hFx") : 0,
-    avg: num("hAvg"),
-    price: num("hPrice"),
-    avgU: usd ? num("hAvg") : 0,
-    priceU: usd ? num("hPrice") : 0,
+    avg,
+    price,
+    avgU: usd ? avg : 0,
+    priceU: usd ? price : 0,
     dpsU: usd ? dps : 0,
     dps,
     benefit: num("hBen"),

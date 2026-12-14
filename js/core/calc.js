@@ -76,8 +76,11 @@ function coreRatio(s) {
 function applyLog(s, log, sign) {
   const h = s.holdings.find((x) => x.id === log.hid);
   if (!h) return;
-  const cost = Math.max(0, h.cost + sign * log.amount);
-  h.shares = Math.max(0, h.shares + sign * log.shares);
+  const shares = Math.max(0, h.shares + sign * log.shares);
+  let cost = Math.max(0, h.cost + sign * log.amount);
+  // 保有数や単価を直したあとに古い買付を消すと、引く額が取得額より大きくなり0になってしまう。そのときは取得単価はそのままで、残った数ぶんの取得額にする
+  if (sign < 0 && shares > 0 && cost <= 0 && h.avg > 0) cost = Math.round((h.avg * shares) / unitOf(h));
+  h.shares = shares;
   h.cost = cost;
   if (h.avg !== undefined) {
     if (h.shares > 0) h.avg = (cost / h.shares) * unitOf(h); // 買い増しは、平均の取得単価に直す

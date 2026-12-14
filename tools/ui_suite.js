@@ -278,6 +278,12 @@
   typeIn("lAmt", "30000"); typeIn("lSh", "9"); act(0);
   ok("記録：保存すると、銘柄の保有数と取得額が増える", !sheetOpen() && state.holdings[1].shares === bShares + 9 && state.holdings[1].cost === bCost + 30000);
   ok("記録：一覧に出る", qa("[data-l]").length === 1);
+  { const h = state.holdings[1], t0 = h.valueAt; go("holdings"); q('[data-h="' + h.id + '"]').click();
+    ok("記録：買付のあと、取得単価の入力欄は長い小数にならない", /^\d+(\.\d{1,2})?$/.test($("hAvg").value) && Math.abs(h.avg - Number($("hAvg").value)) < 0.01, $("hAvg").value);
+    const c0 = h.cost, a0 = h.avg, p0 = h.price; act(0);
+    ok("記録：触らずに保存しても、取得額・取得単価・現在値・更新日は変わらない", h.cost === c0 && h.avg === a0 && h.price === p0 && (h.price <= 0 || h.valueAt === t0));
+    q('[data-h="' + h.id + '"]').click(); typeIn("hAvg", "1000.5"); act(0); ok("記録：取得単価を直すと、そのとおりに入る", h.avg === 1000.5 && h.cost === Math.round(1000.5 * h.shares));
+    h.avg = a0; syncTotals(h); save(); /* 後の試験のため元に戻す */ }
   go("mountain"); ok("山：今月の買付で年間いくら増えたかが出る", /今月の買付で/.test(text("#v-mountain")));
   go("log"); ok("記録：一覧の行に「消す」ボタンがない（押すと直す画面）", !q("#v-log .danger")); q("[data-l]").click(); ok("記録：直す画面が開き、現在の値が入っている", sheetOpen() && /買付を直す/.test(text("#sheet")) && $("lAmt").value === "30,000" && $("lSh").value === "9" && $("lHold").value === state.holdings[1].id, $("lAmt") && $("lAmt").value);
   typeIn("lAmt", "50000"); typeIn("lSh", "15"); act(0); ok("記録：直すと、保有数と取得額が差し引きで変わる", !sheetOpen() && state.logs.length === 1 && state.logs[0].amount === 50000 && state.holdings[1].shares === bShares + 15 && state.holdings[1].cost === bCost + 50000, state.holdings[1].shares);
