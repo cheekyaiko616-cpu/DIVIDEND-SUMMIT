@@ -188,15 +188,33 @@ function openLog(log) {
     fMonth("lMonth", "投資した月", log ? log.month : monthStr()) +
       fSelect("lHold", "銘柄", cur, names) +
       '<div class="grid2">' +
-      fNum("lAmt", "買付金額", log ? log.amount : "", "円") +
       fNum("lSh", "買った数", log ? log.shares : "", "株") +
-      "</div>",
+      fNum("lPx", "1株の単価", "", "円", true) +
+      "</div>" +
+      fNum("lAmt", "買付金額（合計）", log ? log.amount : "", "円"),
     acts,
   );
+  const holdingNow = () => state.holdings.find((h) => h.id === $("lHold").value);
+  // 単価と数が入ったら、合計の金額を出す（ドル建ての銘柄は、単価をドルで入れて為替で円にする）
+  const fill = () => {
+    const x = holdingNow(),
+      px = num("lPx"),
+      sh = num("lSh");
+    if (x && px > 0 && sh > 0)
+      $("lAmt").value = Math.round((px * (x.usd && x.fx > 0 ? x.fx : 1) * sh) / unitOf(x)).toLocaleString(
+        "ja-JP",
+      );
+  };
   const unit = () => {
-    const x = state.holdings.find((h) => h.id === $("lHold").value);
-    document.querySelector('[data-f="lSh"] .unit').textContent = x && x.type === "index" ? "口" : "株";
+    const x = holdingNow(),
+      idx = x && x.type === "index";
+    document.querySelector('[data-f="lSh"] .unit').textContent = idx ? "口" : "株";
+    document.querySelector('[data-f="lPx"] label').textContent = idx ? "1万口の単価" : "1株の単価";
+    document.querySelector('[data-f="lPx"] .unit').textContent = x && x.usd ? "ドル" : "円";
+    fill();
   };
   $("lHold").addEventListener("change", unit);
+  $("lPx").addEventListener("input", fill);
+  $("lSh").addEventListener("input", fill);
   unit();
 }
